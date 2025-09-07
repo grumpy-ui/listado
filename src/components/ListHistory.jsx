@@ -244,8 +244,9 @@ function ListHistory({ onClose, language, user }) {
                       <button
                         className="delete-button"
                         onClick={() => handleDeleteList(list.id, list.name)}
+                        title={t.delete}
                       >
-                        {t.delete}
+                        🗑️
                       </button>
                     </div>
                   </div>
