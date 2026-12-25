@@ -165,8 +165,10 @@
   opacity: 1;
 }
 
+/* The accent bottom line is the focus indicator, so no outline box. */
 .ruled-input:focus,
 .ruled-input:focus-visible {
+  outline: none;
   border-bottom-color: var(--accent);
 }
 
