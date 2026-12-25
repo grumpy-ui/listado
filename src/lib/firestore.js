@@ -11,7 +11,16 @@ import {
   where,
   orderBy,
   getDocs,
+  runTransaction,
 } from "firebase/firestore";
+import { ensureIds } from "./items";
+
+export class ListNotFoundError extends Error {
+  constructor(message = "List not found") {
+    super(message);
+    this.name = "ListNotFoundError";
+  }
+}
 
 // Create a new list with a random ID
 export async function createNewList(
@@ -50,8 +59,10 @@ export async function getList(id) {
   }
 }
 
-// Subscribe to real-time changes
-export function subscribeToList(id, callback) {
+// Subscribe to real-time changes.
+// onData receives {id, ...data} with item ids ensured. When onMissing/onError
+// are not supplied, the legacy behavior of callback(null) is kept.
+export function subscribeToList(id, onData, onMissing, onError) {
   if (!id) {
     return () => {};
   }
@@ -62,20 +73,41 @@ export function subscribeToList(id, callback) {
       ref,
       (docSnap) => {
         if (docSnap.exists()) {
-          callback({ id: docSnap.id, ...docSnap.data() });
+          const data = docSnap.data();
+          onData({
+            id: docSnap.id,
+            ...data,
+            items: ensureIds(data.items || []),
+          });
+        } else if (onMissing) {
+          onMissing();
         } else {
-          callback(null);
+          onData(null);
         }
       },
       (error) => {
         console.error("Error in list subscription:", error);
-        callback(null);
+        if (onError) onError(error);
+        else onData(null);
       }
     );
   } catch (error) {
     console.error("Error setting up list subscription:", error);
+    if (onError) onError(error);
     return () => {};
   }
+}
+
+// Apply a pure operation to the latest stored items inside a transaction
+export async function applyItemsOperation(id, op) {
+  const ref = doc(db, "shopping-lists", id);
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new ListNotFoundError();
+    const next = ensureIds(op(ensureIds(snap.data().items || [])));
+    tx.update(ref, { items: next, updatedAt: new Date() });
+    return next;
+  });
 }
 
 // Update list items

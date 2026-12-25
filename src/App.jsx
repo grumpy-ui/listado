@@ -1,7 +1,20 @@
 import { useEffect, useState } from "react";
 import { useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { createNewList, subscribeToList, updateList } from "./lib/firestore";
+import {
+  createNewList,
+  subscribeToList,
+  applyItemsOperation,
+} from "./lib/firestore";
+import {
+  parseQuantity,
+  addItem as addItemOp,
+  toggleItem as toggleItemOp,
+  removeItem as removeItemOp,
+  formatItemLabel,
+  createItem,
+} from "./lib/items";
+import { copyText } from "./lib/clipboard";
 import { onAuthStateChange, initializeAuth, checkAuthSetup } from "./lib/auth";
 import Account from "./components/Account";
 import ListHistory from "./components/ListHistory";
@@ -148,6 +161,9 @@ function App() {
   const [listBelongsToUser, setListBelongsToUser] = useState(false);
   const [justCreatedList, setJustCreatedList] = useState(false);
   const shareRef = useRef();
+  const creatingRef = useRef(false);
+  // null | "notFound" | "createFailed" | "saveFailed" | "loadFailed" | "invalidQuantity"
+  const [listError, setListError] = useState(null);
 
   const translations = {
     en: {
@@ -169,6 +185,13 @@ function App() {
       welcomeMessage: "Welcome! Create a new list to get started.",
       noListSelected:
         "Please select a list from your history or create a new one.",
+      listNotFound: "List not found",
+      createFailed: "Could not create the list",
+      saveFailed: "Could not save changes",
+      loadFailed: "Could not load the list",
+      retry: "Retry",
+      invalidQuantity: "Quantity must be a positive whole number",
+      copyFailed: "Failed to copy link",
     },
     ro: {
       title: "Lista de cumpărături",
@@ -189,6 +212,13 @@ function App() {
       welcomeMessage: "Bun venit! Creează o listă nouă pentru a începe.",
       noListSelected:
         "Te rog selectează o listă din istoric sau creează una nouă.",
+      listNotFound: "Lista nu a fost găsită",
+      createFailed: "Nu s-a putut crea lista",
+      saveFailed: "Nu s-au putut salva modificările",
+      loadFailed: "Nu s-a putut încărca lista",
+      retry: "Reîncearcă",
+      invalidQuantity: "Cantitatea trebuie să fie un număr întreg pozitiv",
+      copyFailed: "Nu s-a putut copia linkul",
     },
     es: {
       title: "Lista de compras",
@@ -209,6 +239,13 @@ function App() {
       welcomeMessage: "¡Bienvenido! Crea una nueva lista para comenzar.",
       noListSelected:
         "Por favor selecciona una lista de tu historial o crea una nueva.",
+      listNotFound: "Lista no encontrada",
+      createFailed: "No se pudo crear la lista",
+      saveFailed: "No se pudieron guardar los cambios",
+      loadFailed: "No se pudo cargar la lista",
+      retry: "Reintentar",
+      invalidQuantity: "La cantidad debe ser un número entero positivo",
+      copyFailed: "No se pudo copiar el enlace",
     },
   };
 
@@ -331,6 +368,20 @@ function App() {
     }
   }, [user, id]);
 
+  const startCreate = () => {
+    if (creatingRef.current) return;
+    creatingRef.current = true;
+    setListError(null);
+    createNewList()
+      .then((newId) => {
+        navigate(`/list/${newId}`);
+      })
+      .catch(() => {
+        creatingRef.current = false;
+        setListError("createFailed");
+      });
+  };
+
   useEffect(() => {
     if (!id) return;
 
@@ -345,20 +396,26 @@ function App() {
         setListBelongsToUser(false);
         return;
       }
-      // For non-logged-in users, create anonymous list
-      createNewList().then((newId) => {
-        navigate(`/list/${newId}`);
-      });
+      // For non-logged-in users, create anonymous list (guarded against
+      // StrictMode double invocation)
+      startCreate();
       return;
     }
+
+    creatingRef.current = false;
+    setListError((e) => (e === "notFound" || e === "loadFailed" ? null : e));
 
     let unsubscribe = () => {};
 
     try {
-      unsubscribe = subscribeToList(id, (data) => {
-        if (data) {
+      unsubscribe = subscribeToList(
+        id,
+        (data) => {
           setItems(data.items || []);
           setCurrentList(data);
+          setListError((e) =>
+            e === "notFound" || e === "loadFailed" ? null : e
+          );
 
           // Check if the list belongs to the current user
           if (user && data.userId) {
@@ -367,12 +424,17 @@ function App() {
           } else {
             setListBelongsToUser(false);
           }
-        } else {
+        },
+        () => {
           setItems([]);
           setCurrentList(null);
           setListBelongsToUser(false);
+          setListError("notFound");
+        },
+        () => {
+          setListError("loadFailed");
         }
-      });
+      );
     } catch (error) {
       console.error("Error setting up list subscription:", error);
       setItems([]);
@@ -387,6 +449,7 @@ function App() {
         console.error("Error unsubscribing from list:", error);
       }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, navigate, user]);
 
   useEffect(() => {
@@ -402,44 +465,60 @@ function App() {
     };
   }, []);
 
-  const sortItems = (arr) => {
-    return [...arr].sort((a, b) => a.bought - b.bought);
+  const isNotFoundError = (err) =>
+    err?.name === "ListNotFoundError" ||
+    err?.constructor?.name === "ListNotFoundError";
+
+  // Optimistic local update with the pure op, then persist against the latest
+  // stored items. Never writes when the list is known to be missing.
+  const runOperation = async (op) => {
+    if (listError === "notFound") return;
+    const prev = items;
+    const optimistic = op(prev);
+    setItems(optimistic);
+    try {
+      const result = await applyItemsOperation(id, op);
+      if (Array.isArray(result)) setItems(result);
+    } catch (err) {
+      if (isNotFoundError(err)) {
+        setItems([]);
+        setListError("notFound");
+      } else {
+        setItems((cur) => (cur === optimistic ? prev : cur));
+        setListError("saveFailed");
+      }
+    }
   };
 
   const addItem = () => {
+    if (listError === "notFound") return;
     if (input.trim() === "") return;
-    const qty = quantity.trim() === "" ? 1 : parseInt(quantity);
-    const unitValue = unit.trim();
-    const newItems = sortItems([
-      ...items,
-      {
-        text: input.trim(),
-        quantity: qty,
-        unit: unitValue,
-        bought: false,
-      },
-    ]);
-    setItems(newItems);
-    updateList(id, newItems);
+    const parsed = parseQuantity(quantity);
+    if (!parsed.ok) {
+      setListError("invalidQuantity");
+      return;
+    }
+    const newItem = createItem({
+      text: input.trim(),
+      quantity: parsed.value,
+      unit: unit.trim(),
+    });
+    setListError((e) =>
+      e === "invalidQuantity" || e === "saveFailed" ? null : e
+    );
+    runOperation((current) => addItemOp(current, newItem));
 
     setInput("");
     setQuantity("");
     setUnit("");
   };
 
-  const toggleItem = (index) => {
-    const newItems = [...items];
-    newItems[index].bought = !newItems[index].bought;
-    const sorted = sortItems(newItems);
-    setItems(sorted);
-    updateList(id, sorted);
+  const toggleItem = (itemId) => {
+    runOperation((current) => toggleItemOp(current, itemId));
   };
 
-  const handleDeleteItem = (index) => {
-    const newItems = items.filter((_, i) => i !== index);
-    const sorted = sortItems(newItems);
-    setItems(sorted);
-    updateList(id, sorted);
+  const handleDeleteItem = (itemId) => {
+    runOperation((current) => removeItemOp(current, itemId));
   };
 
   const url = window.location.href;
@@ -451,11 +530,9 @@ function App() {
     sms: `sms:?body=${encodedUrl}`,
   };
 
-  const copyToClipboard = () => {
-    navigator.clipboard
-      .writeText(url)
-      .then(() => alert(t.linkAlert))
-      .catch(() => alert("Failed to copy link"));
+  const copyToClipboard = async () => {
+    const ok = await copyText(url);
+    alert(ok ? t.linkAlert : t.copyFailed);
   };
 
   const handleNewList = () => {
@@ -465,12 +542,35 @@ function App() {
       return;
     }
     // For non-logged-in users, create anonymous list
-    createNewList().then((newId) => {
-      navigate(`/list/${newId}`);
-      setItems([]);
-      setInput("");
-    });
+    if (creatingRef.current) return;
+    creatingRef.current = true;
+    setListError(null);
+    createNewList()
+      .then((newId) => {
+        creatingRef.current = false;
+        navigate(`/list/${newId}`);
+        setItems([]);
+        setInput("");
+      })
+      .catch(() => {
+        creatingRef.current = false;
+        setListError("createFailed");
+      });
   };
+
+  const handleRetry = () => {
+    creatingRef.current = false;
+    startCreate();
+  };
+
+  const errorMessages = {
+    notFound: t.listNotFound,
+    createFailed: t.createFailed,
+    saveFailed: t.saveFailed,
+    loadFailed: t.loadFailed,
+    invalidQuantity: t.invalidQuantity,
+  };
+  const missing = listError === "notFound";
 
   return (
     <div className="app">
@@ -560,6 +660,18 @@ function App() {
           {currentList?.name || t.title}
         </h1>
 
+        {listError && (
+          <div className="error-message" role="alert">
+            <span>{errorMessages[listError]}</span>
+            {listError === "createFailed" && (
+              <button onClick={handleRetry}>{t.retry}</button>
+            )}
+            {missing && (
+              <button onClick={handleNewList}>🆕 {t.newList}</button>
+            )}
+          </div>
+        )}
+
         {/* Show different content based on user state and list selection */}
         {user && id === "new" ? (
           // Logged in user on the "new" route - show welcome state
@@ -613,6 +725,7 @@ function App() {
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && addItem()}
                 className="item-name-input"
+                disabled={missing}
               />
 
               <div className="input-row">
@@ -623,6 +736,7 @@ function App() {
                   onChange={(e) => setQuantity(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && addItem()}
                   className="quantity-input"
+                  disabled={missing}
                 />
                 <input
                   type="text"
@@ -631,34 +745,32 @@ function App() {
                   onChange={(e) => setUnit(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && addItem()}
                   className="unit-input"
+                  disabled={missing}
                 />
               </div>
 
-              <button className="add-button" onClick={addItem}>
+              <button
+                className="add-button"
+                onClick={addItem}
+                disabled={missing}
+              >
                 {t.add}
               </button>
             </div>
 
             <ul className="list">
-              {items.map((item, index) => (
-                <li key={index} className={item.bought ? "bought" : ""}>
+              {items.map((item) => (
+                <li key={item.id} className={item.bought ? "bought" : ""}>
                   <div
                     className="item-content"
-                    onClick={() => toggleItem(index)}
+                    onClick={() => toggleItem(item.id)}
                   >
                     <input type="checkbox" checked={item.bought} readOnly />
-                    <span>
-                      {item.text}
-                      {item.quantity > 1 || item.unit
-                        ? ` — ${item.quantity}${
-                            item.unit ? " " + item.unit : ""
-                          }`
-                        : ""}
-                    </span>
+                    <span>{formatItemLabel(item)}</span>
                   </div>
                   <button
                     className="delete-button"
-                    onClick={() => handleDeleteItem(index)}
+                    onClick={() => handleDeleteItem(item.id)}
                   >
                     ×
                   </button>
