@@ -3,12 +3,17 @@ import { useNavigate } from "react-router-dom";
 import { subscribeToUserListsSimple } from "../lib/firestore";
 import { deleteDoc, doc } from "firebase/firestore";
 import { db } from "../firebase";
+import { IconClose, IconDelete, SketchUnderline } from "./SketchIcons";
+import { useEscapeKey } from "../lib/useEscapeKey";
+import { formatShortDate, pickListDate } from "../lib/dates";
 import "./ListHistory.css";
 
 function ListHistory({ onClose, language, user }) {
   const [lists, setLists] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [deleteError, setDeleteError] = useState(false);
+  const [confirmingId, setConfirmingId] = useState(null);
   const navigate = useNavigate();
   const subscriptionRef = useRef(null);
 
@@ -19,9 +24,11 @@ function ListHistory({ onClose, language, user }) {
       noLists: "You haven't created any lists yet.",
       createFirstList: "Create your first list!",
       newList: "New List",
-      view: "View",
+      open: "Open",
       delete: "Delete",
-      deleteConfirm: "Are you sure you want to delete this list?",
+      deleteListPrompt: "Delete this list?",
+      deleteFailed: "Could not delete the list. Please try again.",
+      signInPrompt: "Please sign in to view your list history.",
       yes: "Yes",
       no: "No",
       close: "Close",
@@ -30,7 +37,7 @@ function ListHistory({ onClose, language, user }) {
       item: "item",
       created: "Created",
       lastModified: "Last modified",
-      empty: "Empty list",
+      empty: "Empty",
       error: "Error loading lists",
     },
     ro: {
@@ -39,9 +46,11 @@ function ListHistory({ onClose, language, user }) {
       noLists: "Nu ai creat încă nicio listă.",
       createFirstList: "Creează prima ta listă!",
       newList: "Listă nouă",
-      view: "Vezi",
+      open: "Deschide",
       delete: "Șterge",
-      deleteConfirm: "Ești sigur că vrei să ștergi această listă?",
+      deleteListPrompt: "Ștergi această listă?",
+      deleteFailed: "Nu am putut șterge lista. Încearcă din nou.",
+      signInPrompt: "Autentifică-te pentru a vedea istoricul listelor.",
       yes: "Da",
       no: "Nu",
       close: "Închide",
@@ -50,7 +59,7 @@ function ListHistory({ onClose, language, user }) {
       item: "produs",
       created: "Creată",
       lastModified: "Ultima modificare",
-      empty: "Listă goală",
+      empty: "Goală",
       error: "Eroare la încărcarea listelor",
     },
     es: {
@@ -59,9 +68,11 @@ function ListHistory({ onClose, language, user }) {
       noLists: "Aún no has creado ninguna lista.",
       createFirstList: "¡Crea tu primera lista!",
       newList: "Lista nueva",
-      view: "Ver",
+      open: "Abrir",
       delete: "Eliminar",
-      deleteConfirm: "¿Estás seguro de que quieres eliminar esta lista?",
+      deleteListPrompt: "¿Eliminar esta lista?",
+      deleteFailed: "No se pudo eliminar la lista. Inténtalo de nuevo.",
+      signInPrompt: "Inicia sesión para ver el historial de tus listas.",
       yes: "Sí",
       no: "No",
       close: "Cerrar",
@@ -70,7 +81,7 @@ function ListHistory({ onClose, language, user }) {
       item: "producto",
       created: "Creada",
       lastModified: "Última modificación",
-      empty: "Lista vacía",
+      empty: "Vacía",
       error: "Error al cargar las listas",
     },
   };
@@ -126,136 +137,163 @@ function ListHistory({ onClose, language, user }) {
   };
 
   const handleDeleteList = async (listId) => {
-    if (!window.confirm(t.deleteConfirm)) {
-      return;
-    }
-
     try {
-      setError("");
+      setDeleteError(false);
       await deleteDoc(doc(db, "shopping-lists", listId));
       // The list will be automatically removed from the state via the subscription
     } catch (error) {
       console.error("Error deleting list:", error);
-      setError("Failed to delete list. Please try again.");
+      setDeleteError(true);
     }
+    setConfirmingId(null);
   };
-
   const handleNewList = () => {
     navigate("/list/new");
     onClose();
   };
-  const formatDate = (date) => {
-    if (!date) return "";
-
-    const dateObj = date.toDate ? date.toDate() : new Date(date);
-    return dateObj.toLocaleDateString(
-      language === "en" ? "en-US" : language === "ro" ? "ro-RO" : "es-ES",
-      {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      }
-    );
-  };
-
   const getItemCount = (items) => {
     if (!items || items.length === 0) return t.empty;
     const count = items.length;
     return `${count} ${count === 1 ? t.item : t.items}`;
   };
 
-  if (!user) {
+  useEscapeKey(true, onClose);
+
+  const renderBody = () => {
+    if (!user) return <p className="pencil">{t.signInPrompt}</p>;
     return (
-      <div className="list-history-modal">
-        <div className="list-history-content">
-          <div className="list-history-header">
-            <h2>{t.listHistory}</h2>
-            <button className="close-button" onClick={onClose}>
-              ✕
-            </button>
-          </div>
-          <div className="list-history-body">
-            <p>Please sign in to view your list history.</p>
-          </div>
-        </div>
-      </div>
+      <>
+        <button
+          type="button"
+          className="ink-button list-history__new"
+          onClick={handleNewList}
+        >
+          {t.newList}
+        </button>
+        {deleteError && (
+          <p className="notice" role="alert">
+            {t.deleteFailed}
+          </p>
+        )}
+        {loading ? (
+          <p className="pencil">{t.loading}</p>
+        ) : error ? (
+          <p className="notice" role="alert">
+            {t.error}
+          </p>
+        ) : lists.length === 0 ? (
+          <p className="pencil">{t.noLists}</p>
+        ) : (
+          <ul className="index">
+            {lists.map((list) => {
+              const picked = pickListDate(list);
+              const dateText = picked
+                ? formatShortDate(picked.value, language)
+                : "";
+              const confirming = confirmingId === list.id;
+              return (
+                <li key={list.id} className="index__row">
+                  <div className="index__line">
+                    <button
+                      type="button"
+                      className="index__title"
+                      onClick={() => handleViewList(list.id)}
+                    >
+                      {list.name || `List ${list.id.slice(-6)}`}
+                    </button>
+                    <span className="pencil index__count">
+                      {getItemCount(list.items)}
+                    </span>
+                  </div>
+                  {confirming ? (
+                    <div className="index__line index__confirm">
+                      <span className="index__prompt">
+                        {t.deleteListPrompt}
+                      </span>
+                      <span className="index__actions">
+                        <button
+                          type="button"
+                          className="ink-link"
+                          onClick={() => setConfirmingId(null)}
+                        >
+                          {t.no}
+                          <SketchUnderline />
+                        </button>
+                        <button
+                          type="button"
+                          className="ink-button"
+                          onClick={() => handleDeleteList(list.id)}
+                        >
+                          {t.yes}
+                        </button>
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="index__line index__meta">
+                      {dateText && (
+                        <span className="pencil index__date">
+                          {picked.kind === "created"
+                            ? t.created
+                            : t.lastModified}
+                          : {dateText}
+                        </span>
+                      )}
+                      <span className="index__actions">
+                        <button
+                          type="button"
+                          className="ink-link"
+                          onClick={() => handleViewList(list.id)}
+                        >
+                          {t.open}
+                          <SketchUnderline />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-button"
+                          aria-label={t.delete}
+                          onClick={() => {
+                            setDeleteError(false);
+                            setConfirmingId(list.id);
+                          }}
+                        >
+                          <IconDelete />
+                        </button>
+                      </span>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </>
     );
-  }
+  };
 
   return (
-    <div className="list-history-modal">
-      <div className="list-history-content">
-        <div className="list-history-header">
-          <h2>{t.myLists}</h2>
-          <button className="close-button" onClick={onClose}>
-            ✕
+    <div className="sheet-overlay" onClick={onClose}>
+      <section
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="list-history-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="sheet__header">
+          <h2 id="list-history-title" className="sheet__title">
+            {user ? t.myLists : t.listHistory}
+          </h2>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={t.close}
+            onClick={onClose}
+          >
+            <IconClose />
           </button>
-        </div>
-
-        <div className="list-history-body">
-          {loading ? (
-            <div className="loading">{t.loading}</div>
-          ) : error ? (
-            <div className="error-message">{t.error}</div>
-          ) : lists.length === 0 ? (
-            <div className="empty-state">
-              <p>{t.noLists}</p>
-            </div>
-          ) : (
-            <>
-              <div className="lists-header">
-                <button className="new-list-button" onClick={handleNewList}>
-                  {t.newList}
-                </button>
-              </div>
-
-              <div className="lists-container">
-                {lists.map((list) => (
-                  <div key={list.id} className="list-item">
-                    <div className="list-info">
-                      <div className="list-header">
-                        <h3>{list.name || `List ${list.id.slice(-6)}`}</h3>
-                        <span className="item-count">
-                          {getItemCount(list.items)}
-                        </span>
-                      </div>
-
-                      <div className="list-dates">
-                        <p className="created-date">
-                          {t.created}: {formatDate(list.createdAt)}
-                        </p>
-                        {list.updatedAt && (
-                          <p className="updated-date">
-                            {t.lastModified}: {formatDate(list.updatedAt)}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="list-actions">
-                      <button
-                        className="view-button"
-                        onClick={() => handleViewList(list.id)}
-                      >
-                        {t.view}
-                      </button>
-                      <button
-                        className="delete-button"
-                        onClick={() => handleDeleteList(list.id, list.name)}
-                        title={t.delete}
-                      >
-                        🗑️
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+        </header>
+        <div className="sheet__body">{renderBody()}</div>
+      </section>
     </div>
   );
 }

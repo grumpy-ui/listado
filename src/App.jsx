@@ -12,6 +12,7 @@ import {
   toggleItem as toggleItemOp,
   removeItem as removeItemOp,
   formatItemLabel,
+  formatItemQuantity,
   createItem,
 } from "./lib/items";
 import { copyText } from "./lib/clipboard";
@@ -21,126 +22,18 @@ import ListHistory from "./components/ListHistory";
 import NewListModal from "./components/NewListModal";
 import Options from "./components/Options";
 import About from "./components/About";
+import BurgerMenu from "./components/BurgerMenu";
+import LanguageSwitcher from "./components/LanguageSwitcher";
+import {
+  IconMenu,
+  IconNewList,
+  IconShare,
+  IconDelete,
+  IconCheckbox,
+  SketchUnderline,
+} from "./components/SketchIcons";
 // import { Analytics } from "@vercel/analytics/next"
 import "./App.css";
-
-// Burger Menu Component
-function BurgerMenu({
-  isOpen,
-  onClose,
-  language,
-  onAccountClick,
-  onHistoryClick,
-  onOptionsClick,
-  onAboutClick,
-  user,
-}) {
-  const translations = {
-    en: {
-      account: "Account",
-      listHistory: "List History",
-      options: "Options",
-      about: "About",
-      coffee: "Buy me a coffee",
-    },
-    ro: {
-      account: "Cont",
-      listHistory: "Istoric liste",
-      options: "Opțiuni",
-      about: "Despre",
-      coffee: "Cumpără-mi o cafea",
-    },
-    es: {
-      account: "Cuenta",
-      listHistory: "Historial de listas",
-      options: "Opciones",
-      about: "Acerca de",
-      coffee: "Invítame a un café",
-    },
-  };
-
-  const t = translations[language];
-
-  const handleMenuClick = (action) => {
-    // Handle menu item clicks
-    switch (action) {
-      case "account":
-        onAccountClick();
-        break;
-      case "history":
-        onHistoryClick();
-        break;
-      case "options":
-        onOptionsClick();
-        break;
-      case "about":
-        onAboutClick();
-        break;
-      default:
-        break;
-    }
-    onClose();
-  };
-
-  return (
-    <>
-      {/* Overlay */}
-      {isOpen && <div className="menu-overlay" onClick={onClose}></div>}
-
-      {/* Menu */}
-      <div className={`burger-menu ${isOpen ? "open" : ""}`}>
-        <div className="menu-header">
-          <h3>Menu</h3>
-          <button className="close-button" onClick={onClose}>
-            ✕
-          </button>
-        </div>
-
-        <div className="menu-items">
-          <button
-            className="menu-item"
-            onClick={() => handleMenuClick("account")}
-          >
-            👤 {user ? user.email : t.account}
-          </button>
-
-          <button
-            className="menu-item"
-            onClick={() => handleMenuClick("history")}
-          >
-            {t.listHistory}
-          </button>
-
-          <button
-            className="menu-item"
-            onClick={() => handleMenuClick("options")}
-          >
-            {t.options}
-          </button>
-
-          <button
-            className="menu-item"
-            onClick={() => handleMenuClick("about")}
-          >
-            {t.about}
-          </button>
-
-          <div className="menu-divider"></div>
-
-          <a
-            href="https://www.buymeacoffee.com/radut"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="menu-item bmc-menu-item"
-            aria-label="Buy me a coffee"
-          >
-            {t.coffee}
-          </a>
-        </div>
-      </div>
-    </>
-  );
-}
 
 function App() {
   const [quantity, setQuantity] = useState("");
@@ -171,7 +64,6 @@ function App() {
       placeholder: "Add item...",
       share: "Share",
       newList: "New List",
-      footer: "Made with ❤️ by Radu",
       linkAlert: "Link copied to clipboard",
       qtyPlaceholder: "Qty",
       unitPlaceholder: "Unit",
@@ -192,13 +84,15 @@ function App() {
       retry: "Retry",
       invalidQuantity: "Quantity must be a positive whole number",
       copyFailed: "Failed to copy link",
+      openMenu: "Open menu",
+      deleteItem: "Delete item",
+      language: "Language",
     },
     ro: {
       title: "Lista de cumpărături",
       placeholder: "Adaugă produs...",
       share: "Trimite",
       newList: "Listă Nouă",
-      footer: "Făcut cu ❤️ de Radu",
       linkAlert: "Link copiat in clipboard",
       qtyPlaceholder: "Cant.",
       unitPlaceholder: "Unitate",
@@ -219,13 +113,15 @@ function App() {
       retry: "Reîncearcă",
       invalidQuantity: "Cantitatea trebuie să fie un număr întreg pozitiv",
       copyFailed: "Nu s-a putut copia linkul",
+      openMenu: "Deschide meniul",
+      deleteItem: "Șterge produsul",
+      language: "Limbă",
     },
     es: {
       title: "Lista de compras",
       placeholder: "Agregar producto...",
       share: "Compartir",
       newList: "Lista Nueva",
-      footer: "Hecho con ❤️ por Radu",
       linkAlert: "Enlace copiado al portapapeles",
       qtyPlaceholder: "Cant.",
       unitPlaceholder: "Unidad",
@@ -246,6 +142,9 @@ function App() {
       retry: "Reintentar",
       invalidQuantity: "La cantidad debe ser un número entero positivo",
       copyFailed: "No se pudo copiar el enlace",
+      openMenu: "Abrir menú",
+      deleteItem: "Eliminar producto",
+      language: "Idioma",
     },
   };
 
@@ -339,7 +238,7 @@ function App() {
       "font-roboto",
       "font-open-sans",
       "font-lato",
-      "font-montserrat"
+      "font-montserrat",
     );
     document.body.classList.add(`font-${savedFont}`);
   }, []);
@@ -414,7 +313,7 @@ function App() {
           setItems(data.items || []);
           setCurrentList(data);
           setListError((e) =>
-            e === "notFound" || e === "loadFailed" ? null : e
+            e === "notFound" || e === "loadFailed" ? null : e,
           );
 
           // Check if the list belongs to the current user
@@ -433,7 +332,7 @@ function App() {
         },
         () => {
           setListError("loadFailed");
-        }
+        },
       );
     } catch (error) {
       console.error("Error setting up list subscription:", error);
@@ -504,7 +403,7 @@ function App() {
       unit: unit.trim(),
     });
     setListError((e) =>
-      e === "invalidQuantity" || e === "saveFailed" ? null : e
+      e === "invalidQuantity" || e === "saveFailed" ? null : e,
     );
     runOperation((current) => addItemOp(current, newItem));
 
@@ -574,16 +473,32 @@ function App() {
 
   return (
     <div className="app">
-      {/* Burger Menu Button */}
-      <button
-        className="burger-menu-button"
-        onClick={() => setIsMenuOpen(true)}
-        aria-label="Open menu"
-      >
-        ☰
-      </button>
+      <header className="page-header">
+        <LanguageSwitcher
+          language={language}
+          onChange={setLanguage}
+          label={t.language}
+        />
+        <h1
+          className={`page-title${
+            currentList?.name ? " page-title--custom" : ""
+          }`}
+        >
+          <span className="page-title__text">
+            {currentList?.name || t.title}
+          </span>
+          <SketchUnderline className="page-title__underline" />
+        </h1>
+        <button
+          type="button"
+          className="icon-button"
+          onClick={() => setIsMenuOpen(true)}
+          aria-label={t.openMenu}
+        >
+          <IconMenu />
+        </button>
+      </header>
 
-      {/* Burger Menu Component */}
       <BurgerMenu
         isOpen={isMenuOpen}
         onClose={() => setIsMenuOpen(false)}
@@ -634,40 +549,25 @@ function App() {
         <About onClose={() => setShowAbout(false)} language={language} />
       )}
 
-      <div className="language-selector">
-        <button
-          onClick={() => setLanguage("en")}
-          className={language === "en" ? "active" : ""}
-        >
-          🇬🇧
-        </button>
-        <button
-          onClick={() => setLanguage("ro")}
-          className={language === "ro" ? "active" : ""}
-        >
-          🇷🇴
-        </button>
-        <button
-          onClick={() => setLanguage("es")}
-          className={language === "es" ? "active" : ""}
-        >
-          🇪🇸
-        </button>
-      </div>
-
-      <div className="container">
-        <h1 className={currentList?.name ? "custom-list-name" : ""}>
-          {currentList?.name || t.title}
-        </h1>
-
+      <main className="paper">
         {listError && (
-          <div className="error-message" role="alert">
+          <div className="notice" role="alert">
             <span>{errorMessages[listError]}</span>
             {listError === "createFailed" && (
-              <button onClick={handleRetry}>{t.retry}</button>
+              <button type="button" className="ink-link" onClick={handleRetry}>
+                {t.retry}
+                <SketchUnderline />
+              </button>
             )}
             {missing && (
-              <button onClick={handleNewList}>🆕 {t.newList}</button>
+              <button
+                type="button"
+                className="ink-link"
+                onClick={handleNewList}
+              >
+                {t.newList}
+                <SketchUnderline />
+              </button>
             )}
           </div>
         )}
@@ -676,9 +576,10 @@ function App() {
         {user && id === "new" ? (
           // Logged in user on the "new" route - show welcome state
           <div className="welcome-state">
-            <p className="welcome-message">{t.welcomeMessage}</p>
+            <p className="welcome-message pencil">{t.welcomeMessage}</p>
             <button
-              className="create-list-button"
+              type="button"
+              className="ink-button ink-button--primary"
               onClick={() => setShowNewListModal(true)}
             >
               {t.createNewList}
@@ -687,16 +588,31 @@ function App() {
         ) : (
           // User has a list selected or is not logged in
           <>
-            <div className="controls">
-              <button onClick={handleNewList}>{t.newList}</button>
+            <div className="action-row">
+              <button
+                type="button"
+                className="ink-button"
+                onClick={handleNewList}
+              >
+                <IconNewList size={20} />
+                {t.newList}
+              </button>
               <div className="share-wrapper" ref={shareRef}>
-                <button onClick={() => setShowShareOptions(!showShareOptions)}>
+                <button
+                  type="button"
+                  className="ink-button"
+                  aria-expanded={showShareOptions}
+                  onClick={() => setShowShareOptions(!showShareOptions)}
+                >
+                  <IconShare size={20} />
                   {t.share}
                 </button>
 
                 {showShareOptions && (
                   <div className="share-options">
-                    <button onClick={copyToClipboard}>{t.copyLink}</button>
+                    <button type="button" onClick={copyToClipboard}>
+                      {t.copyLink}
+                    </button>
                     <a
                       href={shareOptions.whatsapp}
                       target="_blank"
@@ -717,69 +633,95 @@ function App() {
               </div>
             </div>
 
-            <div className="input-bar">
+            <div className="add-bar">
               <input
                 type="text"
                 placeholder={t.placeholder}
+                aria-label={t.placeholder}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && addItem()}
-                className="item-name-input"
+                className="ruled-input"
                 disabled={missing}
               />
 
-              <div className="input-row">
+              <div className="add-bar__row">
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   placeholder={t.qtyPlaceholder}
+                  aria-label={t.qtyPlaceholder}
                   value={quantity}
                   onChange={(e) => setQuantity(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && addItem()}
-                  className="quantity-input"
+                  className="ruled-input add-bar__qty"
                   disabled={missing}
                 />
                 <input
                   type="text"
                   placeholder={t.unitPlaceholder}
+                  aria-label={t.unitPlaceholder}
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && addItem()}
-                  className="unit-input"
+                  className="ruled-input add-bar__unit"
                   disabled={missing}
                 />
+                <button
+                  type="button"
+                  className="ink-button ink-button--primary"
+                  onClick={addItem}
+                  disabled={missing}
+                >
+                  {t.add}
+                </button>
               </div>
-
-              <button
-                className="add-button"
-                onClick={addItem}
-                disabled={missing}
-              >
-                {t.add}
-              </button>
             </div>
 
             <ul className="list">
-              {items.map((item) => (
-                <li key={item.id} className={item.bought ? "bought" : ""}>
-                  <div
-                    className="item-content"
-                    onClick={() => toggleItem(item.id)}
+              {items.map((item) => {
+                const qty = formatItemQuantity(item);
+                return (
+                  <li
+                    key={item.id}
+                    className={`item${item.bought ? " item--bought" : ""}`}
                   >
-                    <input type="checkbox" checked={item.bought} readOnly />
-                    <span>{formatItemLabel(item)}</span>
-                  </div>
-                  <button
-                    className="delete-button"
-                    onClick={() => handleDeleteItem(item.id)}
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={item.bought}
+                      aria-label={formatItemLabel(item)}
+                      className="item__toggle"
+                      onClick={() => toggleItem(item.id)}
+                    >
+                      <IconCheckbox
+                        checked={item.bought}
+                        className="item__box"
+                      />
+                      <span className="item__name">
+                        {item.text}
+                        <span className="item__strike" aria-hidden="true">
+                          <span className="item__strike-ink">{item.text}</span>
+                        </span>
+                      </span>
+                      {qty && <span className="item__qty pencil">{qty}</span>}
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button item__delete pencil"
+                      aria-label={t.deleteItem}
+                      onClick={() => handleDeleteItem(item.id)}
+                    >
+                      <IconDelete size={20} />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}
-      </div>
+      </main>
     </div>
   );
 }

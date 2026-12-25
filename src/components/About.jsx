@@ -1,3 +1,5 @@
+import { IconClose } from "./SketchIcons";
+import { useEscapeKey } from "../lib/useEscapeKey";
 import "./About.css";
 
 function About({ onClose, language }) {
@@ -24,22 +26,34 @@ function About({ onClose, language }) {
 
   const t = translations[language];
 
+  useEscapeKey(true, onClose);
   return (
-    <div className="about-modal">
-      <div className="about-content">
-        <div className="about-header">
-          <h2>{t.about}</h2>
-          <button className="close-button" onClick={onClose}>
-            ✕
+    <div className="sheet-overlay" onClick={onClose}>
+      <section
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="about-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="sheet__header">
+          <h2 id="about-title" className="sheet__title">
+            {t.about}
+          </h2>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onClose}
+            aria-label={t.close}
+          >
+            <IconClose />
           </button>
+        </header>
+        <div className="sheet__body">
+          <p className="about-text">{t.aboutText}</p>
         </div>
-
-        <div className="about-body">
-          <p>{t.aboutText}</p>
-        </div>
-      </div>
+      </section>
     </div>
   );
 }
-
 export default About;

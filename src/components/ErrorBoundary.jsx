@@ -1,4 +1,5 @@
 import React from "react";
+import { SketchUnderline } from "./SketchIcons";
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -20,44 +21,23 @@ class ErrorBoundary extends React.Component {
     if (this.state.hasError) {
       // You can render any custom fallback UI
       return (
-        <div
-          style={{
-            padding: "2rem",
-            textAlign: "center",
-            fontFamily: "Patrick Hand, cursive",
-            backgroundColor: "#fff8dc",
-            minHeight: "100vh",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "center",
-            alignItems: "center",
-          }}
-        >
-          <h2>😵 Something went wrong</h2>
-          <p>
+        <div className="fallback" role="alert">
+          <h2 className="fallback__title">Something went wrong</h2>
+          <SketchUnderline width="160" />
+          <p className="fallback__text">
             Don't worry, it's not your fault! The app encountered an unexpected
             error.
           </p>
           <button
+            type="button"
+            className="ink-button ink-button--primary"
             onClick={() => window.location.reload()}
-            style={{
-              background: "#5f7fff",
-              color: "white",
-              border: "none",
-              padding: "0.8rem 1.5rem",
-              borderRadius: "8px",
-              fontFamily: "Patrick Hand, cursive",
-              fontSize: "1rem",
-              cursor: "pointer",
-              marginTop: "1rem",
-            }}
           >
-            🔄 Reload App
+            Reload App
           </button>
         </div>
       );
     }
-
     return this.props.children;
   }
 }

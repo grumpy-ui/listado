@@ -7,8 +7,38 @@ import {
   onAuthStateChange,
   sendVerificationEmail,
 } from "../lib/auth";
+import { IconClose, IconMail, SketchUnderline } from "./SketchIcons";
+import { useEscapeKey } from "../lib/useEscapeKey";
 import "./Account.css";
 
+function AccountSheet({ title, closeLabel, onClose, children }) {
+  return (
+    <div className="sheet-overlay" onClick={onClose}>
+      <section
+        className="sheet account-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="account-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="sheet__header">
+          <h2 id="account-title" className="sheet__title">
+            {title}
+          </h2>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onClose}
+            aria-label={closeLabel}
+          >
+            <IconClose />
+          </button>
+        </header>
+        <div className="sheet__body">{children}</div>
+      </section>
+    </div>
+  );
+}
 function Account({ onClose, language }) {
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState("");
@@ -125,6 +155,7 @@ function Account({ onClose, language }) {
   };
 
   const t = translations[language];
+  useEscapeKey(true, onClose);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChange((user) => {
@@ -252,184 +283,165 @@ function Account({ onClose, language }) {
 
   if (user) {
     return (
-      <div className="account-modal">
-        <div className="account-content">
-          <div className="account-header">
-            <h2>{t.account}</h2>
-            <button className="close-button" onClick={onClose}>
-              ✕
-            </button>
-          </div>
-
-          <div className="account-body">
-            <div className="user-info">
-              <div className="user-avatar">
-                {user.photoURL ? (
-                  <img src={user.photoURL} alt="Profile" />
-                ) : (
-                  <div className="avatar-placeholder">
-                    {user.email ? user.email[0].toUpperCase() : "U"}
-                  </div>
-                )}
-              </div>
-              <div className="user-details">
-                <h3>{t.welcome}!</h3>
-                <p>{t.signedInAs}</p>
-                <p className="user-email">{user.email}</p>
-              </div>
+      <AccountSheet title={t.account} closeLabel={t.close} onClose={onClose}>
+        <div className="account-user">
+          {user.photoURL ? (
+            <img className="account-avatar" src={user.photoURL} alt="Profile" />
+          ) : (
+            <div className="account-avatar" aria-hidden="true">
+              {user.email ? user.email[0].toUpperCase() : "U"}
             </div>
-
-            <button
-              className="sign-out-button"
-              onClick={handleSignOut}
-              disabled={loading}
-            >
-              {loading ? t.loading : t.signOut}
-            </button>
+          )}
+          <div className="account-user__details">
+            <p className="account-user__welcome">{t.welcome}!</p>
+            <p className="pencil">{t.signedInAs}</p>
+            <p className="account-user__email">{user.email}</p>
           </div>
         </div>
-      </div>
+        <button
+          type="button"
+          className="ink-button account-full"
+          onClick={handleSignOut}
+          disabled={loading}
+        >
+          {loading ? t.loading : t.signOut}
+        </button>
+      </AccountSheet>
     );
   }
-
   // Show verification pending screen
   if (verificationPending) {
     return (
-      <div className="account-modal">
-        <div className="account-content">
-          <div className="account-header">
-            <h2>{t.emailVerificationRequired}</h2>
-            <button className="close-button" onClick={onClose}>
-              ✕
-            </button>
-          </div>
-
-          <div className="account-body">
-            <div className="verification-pending">
-              <div className="verification-icon">📧</div>
-              <h3>{t.emailVerificationSent}</h3>
-              <p>{t.emailNotVerified}</p>
-
-              <button
-                className="resend-verification-button"
-                onClick={handleResendVerification}
-                disabled={loading || verificationSent}
-              >
-                {loading
-                  ? t.loading
-                  : verificationSent
-                  ? t.emailVerificationSent
-                  : t.resendVerification}
-              </button>
-
-              <button
-                className="back-to-signin-button"
-                onClick={() => {
-                  setVerificationPending(false);
-                  setVerificationSent(false);
-                  setError("");
-                }}
-              >
-                {t.backToSignIn}
-              </button>
-            </div>
-          </div>
+      <AccountSheet
+        title={t.emailVerificationRequired}
+        closeLabel={t.close}
+        onClose={onClose}
+      >
+        <div className="account-pending">
+          <IconMail size={40} />
+          <p className="account-pending__title">{t.emailVerificationSent}</p>
+          <p className="pencil">{t.emailNotVerified}</p>
+          <button
+            type="button"
+            className="ink-button ink-button--primary account-full"
+            onClick={handleResendVerification}
+            disabled={loading || verificationSent}
+          >
+            {loading
+              ? t.loading
+              : verificationSent
+              ? t.emailVerificationSent
+              : t.resendVerification}
+          </button>
+          <button
+            type="button"
+            className="ink-link"
+            onClick={() => {
+              setVerificationPending(false);
+              setVerificationSent(false);
+              setError("");
+            }}
+          >
+            {t.backToSignIn}
+            <SketchUnderline />
+          </button>
         </div>
-      </div>
+      </AccountSheet>
     );
   }
-
   return (
-    <div className="account-modal">
-      <div className="account-content">
-        <div className="account-header">
-          <h2>{isSignUp ? t.signUp : t.signIn}</h2>
-          <button className="close-button" onClick={onClose}>
-            ✕
-          </button>
-        </div>
-
-        <div className="account-body">
-          <form onSubmit={handleEmailAuth}>
-            <div className="form-group">
-              <label htmlFor="email">{t.email}</label>
-              <input
-                type="email"
-                id="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                disabled={loading}
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="password">{t.password}</label>
-              <input
-                type="password"
-                id="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                disabled={loading}
-              />
-            </div>
-
-            {isSignUp && (
-              <div className="form-group">
-                <label htmlFor="confirmPassword">{t.confirmPassword}</label>
-                <input
-                  type="password"
-                  id="confirmPassword"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  required
-                  disabled={loading}
-                />
-              </div>
-            )}
-
-            {error && <div className="error-message">{error}</div>}
-
-            <button type="submit" className="auth-button" disabled={loading}>
-              {loading ? t.loading : isSignUp ? t.signUp : t.signIn}
-            </button>
-          </form>
-
-          <div className="divider">
-            <span>{isSignUp ? t.orSignUpWith : t.orSignInWith}</span>
-          </div>
-
-          <button
-            className="google-button"
-            onClick={handleGoogleAuth}
+    <AccountSheet
+      title={isSignUp ? t.signUp : t.signIn}
+      closeLabel={t.close}
+      onClose={onClose}
+    >
+      <form className="account-form" onSubmit={handleEmailAuth}>
+        <div className="account-field">
+          <label htmlFor="email">{t.email}</label>
+          <input
+            className="ruled-input"
+            type="email"
+            id="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
             disabled={loading}
-          >
-            <img
-              src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
-              alt="Google"
-            />
-            {isSignUp ? t.googleSignUp : t.googleSignIn}
-          </button>
-
-          <div className="toggle-auth">
-            <button
-              type="button"
-              onClick={() => {
-                setIsSignUp(!isSignUp);
-                setError("");
-                setEmail("");
-                setPassword("");
-                setConfirmPassword("");
-              }}
-            >
-              {isSignUp ? t.alreadyHaveAccount : t.dontHaveAccount}
-            </button>
-          </div>
+          />
         </div>
+        <div className="account-field">
+          <label htmlFor="password">{t.password}</label>
+          <input
+            className="ruled-input"
+            type="password"
+            id="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            disabled={loading}
+          />
+        </div>
+        {isSignUp && (
+          <div className="account-field">
+            <label htmlFor="confirmPassword">{t.confirmPassword}</label>
+            <input
+              className="ruled-input"
+              type="password"
+              id="confirmPassword"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              required
+              disabled={loading}
+            />
+          </div>
+        )}
+        {error && (
+          <div className="notice" role="alert">
+            {error}
+          </div>
+        )}
+        <button
+          type="submit"
+          className="ink-button ink-button--primary account-full"
+          disabled={loading}
+        >
+          {loading ? t.loading : isSignUp ? t.signUp : t.signIn}
+        </button>
+      </form>
+      <div className="account-divider">
+        <span className="pencil">
+          {isSignUp ? t.orSignUpWith : t.orSignInWith}
+        </span>
       </div>
-    </div>
+      <button
+        type="button"
+        className="ink-button account-full"
+        onClick={handleGoogleAuth}
+        disabled={loading}
+      >
+        <img
+          className="account-google"
+          src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
+          alt="Google"
+        />
+        {isSignUp ? t.googleSignUp : t.googleSignIn}
+      </button>
+      <div className="account-toggle">
+        <button
+          type="button"
+          className="ink-link"
+          onClick={() => {
+            setIsSignUp(!isSignUp);
+            setError("");
+            setEmail("");
+            setPassword("");
+            setConfirmPassword("");
+          }}
+        >
+          {isSignUp ? t.alreadyHaveAccount : t.dontHaveAccount}
+          <SketchUnderline />
+        </button>
+      </div>
+    </AccountSheet>
   );
 }
-
 export default Account;

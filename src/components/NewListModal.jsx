@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { createNewList } from "../lib/firestore";
+import { IconClose, SketchUnderline } from "./SketchIcons";
+import { useEscapeKey } from "../lib/useEscapeKey";
 import "./NewListModal.css";
 
 function NewListModal({ onClose, language, user, onListCreated }) {
@@ -18,6 +20,8 @@ function NewListModal({ onClose, language, user, onListCreated }) {
       cancel: "Cancel",
       loading: "Creating...",
       error: "Please enter a list name",
+      createFailed: "Failed to create list. Please try again.",
+      close: "Close",
     },
     ro: {
       createNewList: "Creează listă nouă",
@@ -27,6 +31,8 @@ function NewListModal({ onClose, language, user, onListCreated }) {
       cancel: "Anulează",
       loading: "Se creează...",
       error: "Te rog introdu numele listei",
+      createFailed: "Crearea listei a eșuat. Încearcă din nou.",
+      close: "Închide",
     },
     es: {
       createNewList: "Crear nueva lista",
@@ -36,6 +42,8 @@ function NewListModal({ onClose, language, user, onListCreated }) {
       cancel: "Cancelar",
       loading: "Creando...",
       error: "Por favor ingresa el nombre de la lista",
+      createFailed: "No se pudo crear la lista. Inténtalo de nuevo.",
+      close: "Cerrar",
     },
   };
 
@@ -67,7 +75,7 @@ function NewListModal({ onClose, language, user, onListCreated }) {
       }, 50);
     } catch (error) {
       console.error("Error creating list:", error);
-      setError("Failed to create list. Please try again.");
+      setError(t.createFailed);
     } finally {
       setLoading(false);
     }
@@ -78,54 +86,68 @@ function NewListModal({ onClose, language, user, onListCreated }) {
     navigate("/");
   };
 
+  useEscapeKey(true, handleCancel);
   return (
-    <div className="new-list-modal">
-      <div className="new-list-content">
-        <div className="new-list-header">
-          <h2>{t.createNewList}</h2>
-          <button className="close-button" onClick={handleCancel}>
-            ✕
+    <div className="sheet-overlay" onClick={handleCancel}>
+      <section
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="new-list-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="sheet__header">
+          <h2 id="new-list-title" className="sheet__title">
+            {t.createNewList}
+          </h2>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={handleCancel}
+            aria-label={t.close}
+          >
+            <IconClose />
           </button>
-        </div>
-
-        <form onSubmit={handleCreateList} className="new-list-form">
-          <div className="form-group">
-            <label htmlFor="listName">{t.listName}</label>
-            <input
-              type="text"
-              id="listName"
-              value={listName}
-              onChange={(e) => setListName(e.target.value)}
-              placeholder={t.listNamePlaceholder}
-              required
-              disabled={loading}
-              autoFocus
-            />
-          </div>
-
-          {error && <div className="error-message">{error}</div>}
-
-          <div className="form-actions">
+        </header>
+        <form className="sheet__body new-list-form" onSubmit={handleCreateList}>
+          <label htmlFor="listName">{t.listName}</label>
+          <input
+            className="ruled-input"
+            type="text"
+            id="listName"
+            value={listName}
+            onChange={(e) => setListName(e.target.value)}
+            placeholder={t.listNamePlaceholder}
+            required
+            disabled={loading}
+            autoFocus
+          />
+          {error && (
+            <div className="notice" role="alert">
+              {error}
+            </div>
+          )}
+          <div className="new-list-actions">
             <button
               type="button"
-              className="cancel-button"
+              className="ink-link"
               onClick={handleCancel}
               disabled={loading}
             >
               {t.cancel}
+              <SketchUnderline />
             </button>
             <button
               type="submit"
-              className="create-button"
+              className="ink-button ink-button--primary"
               disabled={loading || !listName.trim()}
             >
               {loading ? t.loading : t.create}
             </button>
           </div>
         </form>
-      </div>
+      </section>
     </div>
   );
 }
-
 export default NewListModal;

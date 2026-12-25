@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { IconClose, IconSun, IconMoon, SketchUnderline } from "./SketchIcons";
+import { useEscapeKey } from "../lib/useEscapeKey";
 import "./Options.css";
 
 function Options({ onClose, language }) {
@@ -11,6 +13,8 @@ function Options({ onClose, language }) {
       darkMode: "Dark Mode",
       font: "Font",
       close: "Close",
+      light: "Light",
+      dark: "Dark",
       patrickHand: "Patrick Hand",
       roboto: "Roboto",
       openSans: "Open Sans",
@@ -24,6 +28,8 @@ function Options({ onClose, language }) {
       darkMode: "Mod Întunecat",
       font: "Font",
       close: "Închide",
+      light: "Luminos",
+      dark: "Întunecat",
       patrickHand: "Patrick Hand",
       roboto: "Roboto",
       openSans: "Open Sans",
@@ -37,6 +43,8 @@ function Options({ onClose, language }) {
       darkMode: "Modo Oscuro",
       font: "Fuente",
       close: "Cerrar",
+      light: "Claro",
+      dark: "Oscuro",
       patrickHand: "Patrick Hand",
       roboto: "Roboto",
       openSans: "Open Sans",
@@ -108,70 +116,88 @@ function Options({ onClose, language }) {
     handleFontChange("patrick-hand");
   };
 
+  useEscapeKey(true, onClose);
   return (
-    <div className="options-modal">
-      <div className="options-content">
-        <div className="options-header">
-          <h2>{t.options}</h2>
-          <button className="close-button" onClick={onClose}>
-            ✕
+    <div className="sheet-overlay" onClick={onClose}>
+      <section
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="options-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="sheet__header">
+          <h2 id="options-title" className="sheet__title">
+            {t.options}
+          </h2>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onClose}
+            aria-label={t.close}
+          >
+            <IconClose />
           </button>
-        </div>
-
-        <div className="options-body">
-          {/* Dark Mode Toggle */}
-          <div className="options-section">
-            <h3>{t.darkMode}</h3>
-            <div className="toggle-container">
-              <button
-                className={`toggle-option ${!isDarkMode ? "selected" : ""}`}
-                onClick={() => handleDarkModeToggle(false)}
-              >
-                <div className="toggle-preview">☀️</div>
-                <div className="toggle-name">Light</div>
-              </button>
-              <button
-                className={`toggle-option ${isDarkMode ? "selected" : ""}`}
-                onClick={() => handleDarkModeToggle(true)}
-              >
-                <div className="toggle-preview">🌙</div>
-                <div className="toggle-name">Dark</div>
-              </button>
-            </div>
+        </header>
+        <div className="sheet__body">
+          <h3 className="options-heading">{t.darkMode}</h3>
+          <div className="options-toggles">
+            <button
+              type="button"
+              className="ink-button"
+              aria-pressed={!isDarkMode}
+              onClick={() => handleDarkModeToggle(false)}
+            >
+              <IconSun />
+              {t.light}
+            </button>
+            <button
+              type="button"
+              className="ink-button"
+              aria-pressed={isDarkMode}
+              onClick={() => handleDarkModeToggle(true)}
+            >
+              <IconMoon />
+              {t.dark}
+            </button>
           </div>
-
-          {/* Font Section */}
-          <div className="options-section">
-            <h3>{t.font}</h3>
-            <div className="options-grid">
-              {fonts.map((font) => (
+          <h3 className="options-heading">{t.font}</h3>
+          <ul className="options-fonts">
+            {fonts.map((font) => (
+              <li key={font.id}>
                 <button
-                  key={font.id}
-                  className={`option-item font-${font.id} ${
-                    selectedFont === font.id ? "selected" : ""
-                  }`}
+                  type="button"
+                  className={`options-font font-${font.id} font-preview--${font.id}`}
+                  aria-pressed={selectedFont === font.id}
                   onClick={() => handleFontChange(font.id)}
                 >
-                  <div className="option-preview">{font.preview}</div>
-                  <div className="option-name">{font.name}</div>
+                  <span className="options-font__sample">{font.preview}</span>
+                  <span className="options-font__name">
+                    {font.name}
+                    {selectedFont === font.id && (
+                      <SketchUnderline className="options-font__mark" />
+                    )}
+                  </span>
                 </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Action Buttons */}
+              </li>
+            ))}
+          </ul>
           <div className="options-actions">
-            <button className="reset-button" onClick={handleReset}>
+            <button type="button" className="ink-link" onClick={handleReset}>
               {t.reset}
+              <SketchUnderline />
             </button>
-            <button className="apply-button" onClick={onClose}>
+            <button
+              type="button"
+              className="ink-button ink-button--primary"
+              onClick={onClose}
+            >
               {t.apply}
             </button>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
-
 export default Options;

@@ -64,6 +64,14 @@ export function formatItemLabel(item) {
   );
 }
 
+// Quantity and unit text shown after an item name, or "" when quantity is 1
+// and unit is empty. Same rule as formatItemLabel.
+export function formatItemQuantity(item) {
+  return item.quantity > 1 || item.unit
+    ? `${item.quantity}${item.unit ? " " + item.unit : ""}`
+    : "";
+}
+
 function generateId() {
   const c = globalThis.crypto;
   if (c && typeof c.randomUUID === "function") return c.randomUUID();
