@@ -16,6 +16,7 @@ import {
   createItem,
 } from "./lib/items";
 import { copyText } from "./lib/clipboard";
+import { detectSignOut, buildListUrl } from "./lib/session";
 import { onAuthStateChange, initializeAuth, checkAuthSetup } from "./lib/auth";
 import Account from "./components/Account";
 import ListHistory from "./components/ListHistory";
@@ -55,6 +56,13 @@ function App() {
   const [justCreatedList, setJustCreatedList] = useState(false);
   const shareRef = useRef();
   const creatingRef = useRef(false);
+  // Last user reported by auth; undefined until the first event.
+  const prevUserRef = useRef(undefined);
+  // Latest navigate for the mount-only auth effect.
+  const navigateRef = useRef(navigate);
+  useEffect(() => {
+    navigateRef.current = navigate;
+  }, [navigate]);
   // null | "notFound" | "createFailed" | "saveFailed" | "loadFailed" | "invalidQuantity"
   const [listError, setListError] = useState(null);
 
@@ -201,20 +209,18 @@ function App() {
     // Listen to authentication state changes
     const unsubscribeAuth = onAuthStateChange((user) => {
       console.log("Auth state changed:", user ? user.email : "No user");
+      const signedOut = detectSignOut(prevUserRef.current, user);
+      prevUserRef.current = user;
       setUser(user);
 
-      // Reset list ownership when user changes
-      if (!user) {
+      // Only a real sign-out starts a new anonymous list. The first "no user"
+      // event on page load must leave the current (possibly shared) list alone.
+      if (signedOut) {
         setListBelongsToUser(false);
         setCurrentList(null);
         setItems([]);
-        // Create a new anonymous list when user logs out
-        createNewList()
-          .then((newId) => {
-            // Update the URL without triggering navigation
-            window.history.replaceState(null, "", `/list/${newId}`);
-          })
-          .catch(console.error);
+        // The /list/new route creates the list and navigates to it.
+        navigateRef.current("/list/new");
       }
     });
 
@@ -420,7 +426,11 @@ function App() {
     runOperation((current) => removeItemOp(current, itemId));
   };
 
-  const url = window.location.href;
+  // Share the list on screen (route ID), never whatever the address bar says.
+  const url =
+    id && id !== "new"
+      ? buildListUrl(window.location.origin, id)
+      : window.location.href;
   const encodedUrl = encodeURIComponent(url);
 
   const shareOptions = {
