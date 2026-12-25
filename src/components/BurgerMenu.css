@@ -12,14 +12,17 @@
   z-index: 201;
   display: flex;
   flex-direction: column;
-  width: min(300px, 85vw);
-  padding-top: env(safe-area-inset-top);
+  width: calc(min(300px, 85vw) + env(safe-area-inset-right));
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) 0;
   background: var(--paper);
   color: var(--ink);
   border-left: var(--border) solid var(--ink);
   transform: translateX(100%);
   visibility: hidden;
-  transition: transform 250ms ease-out, visibility 0s linear 250ms;
+  transition:
+    transform 250ms ease-out,
+    visibility 0s linear 250ms;
 }
 .burger-menu--open {
   transform: translateX(0);

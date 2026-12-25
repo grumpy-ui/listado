@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "vitest --run"
+    "test": "vitest --run",
+    "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
     "@vercel/analytics": "^1.5.0",
@@ -31,7 +32,10 @@
     "fast-check": "^4.11.1",
     "globals": "^15.15.0",
     "jsdom": "^25.0.1",
+    "sharp": "^0.34.5",
     "vite": "^6.2.0",
-    "vitest": "^3.2.7"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^3.2.7",
+    "workbox-window": "^7.4.1"
   }
 }

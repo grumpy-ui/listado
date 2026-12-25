@@ -40,7 +40,9 @@ export const IconMenu = (p) => (
 export const IconCheckbox = ({ checked = false, ...p }) => (
   <SketchIcon {...p}>
     <path d="M5.4 4.6c4.2-.5 9.3-.3 13.4.1.4 4.6.5 9.4.1 14.6-4.6.4-9.2.5-13.6.1-.3-4.8-.4-9.8.1-14.8z" />
-    {checked && <path d="M8 12.4c1.2 1.1 2.1 2.2 3 3.6 1.5-3.4 3.2-6.1 5.4-8.3" />}
+    {checked && (
+      <path d="M8 12.4c1.2 1.1 2.1 2.2 3 3.6 1.5-3.4 3.2-6.1 5.4-8.3" />
+    )}
   </SketchIcon>
 );
 
@@ -89,6 +91,13 @@ export const IconMail = (p) => (
   </SketchIcon>
 );
 
+export const IconInstall = (p) => (
+  <SketchIcon {...p}>
+    <path d="M12.1 3.8c-.2 4.1-.1 7.9.1 11.4" />
+    <path d="M8.1 11.6c1.4 1.3 2.7 2.6 4 3.9 1.3-1.4 2.5-2.6 3.8-3.8" />
+    <path d="M4.6 14.9c-.2 1.6-.1 3.3.3 4.9 4.8.4 9.5.4 14.2-.1.3-1.6.4-3.2.2-4.8" />
+  </SketchIcon>
+);
 export function SketchUnderline({ className, ...rest }) {
   return (
     <svg

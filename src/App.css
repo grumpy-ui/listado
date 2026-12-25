@@ -2,7 +2,10 @@
 .app {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  /* Fill the screen inside the body's safe-area padding. */
+  min-height: calc(
+    100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+  );
   max-width: 100%;
   overflow-x: clip;
 }

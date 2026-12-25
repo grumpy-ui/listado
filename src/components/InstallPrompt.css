@@ -1,0 +1,66 @@
+/* Install suggestion: a pencil link with a dismiss X, and the iOS tip slip. */
+.install-prompt {
+  position: relative;
+  margin-bottom: var(--space-1);
+}
+.install-prompt__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.install-prompt__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-1);
+  text-decoration: underline dashed;
+  text-decoration-color: var(--rule-color);
+  text-underline-offset: 4px;
+}
+.install-prompt__dismiss {
+  flex: none;
+}
+.install-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--border) solid var(--ink);
+  border-radius: var(--radius-sketch);
+  box-shadow: var(--shadow-slip);
+  transform: rotate(-0.4deg);
+}
+.install-tip__icon {
+  flex: none;
+  margin-top: calc((var(--tap) - 20px) / 2);
+}
+.install-tip__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding-block: var(--space-2);
+  font-size: var(--fs-meta);
+  line-height: 1.5;
+}
+/* New version note (UpdatePrompt.jsx) */
+.update-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.update-prompt__text {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+@media (hover: hover) {
+  .install-prompt__link:hover {
+    color: var(--ink);
+    text-decoration-color: currentColor;
+  }
+}

@@ -6,8 +6,10 @@
 
 body {
   margin: 0;
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
+  /* Keep content clear of the notch, rounded corners and home bar when the
+     app runs standalone (viewport-fit=cover). All zero in a normal tab. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-hand);

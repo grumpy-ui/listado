@@ -17,6 +17,8 @@ import {
 } from "./lib/items";
 import { copyText } from "./lib/clipboard";
 import { detectSignOut, buildListUrl } from "./lib/session";
+import InstallPrompt from "./components/InstallPrompt";
+import UpdatePrompt from "./components/UpdatePrompt";
 import { onAuthStateChange, initializeAuth, checkAuthSetup } from "./lib/auth";
 import Account from "./components/Account";
 import ListHistory from "./components/ListHistory";
@@ -560,6 +562,8 @@ function App() {
       )}
 
       <main className="paper">
+        <UpdatePrompt language={language} />
+        <InstallPrompt language={language} />
         {listError && (
           <div className="notice" role="alert">
             <span>{errorMessages[listError]}</span>
