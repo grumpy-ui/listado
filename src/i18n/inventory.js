@@ -28,7 +28,8 @@ export const inventoryText = {
     saveFailed: "Could not save that change. Check your connection.",
     offlineNote: "Offline. Changes are kept and sync when you're back online.",
     emptyTitle: "Nothing tracked yet.",
-    emptyHint: "Add what you have at home, or check items off any of your lists.",
+    emptyHint:
+      "Add what you have at home, or check items off any of your lists.",
     noMatches: "Nothing matches.",
 
     editItem: "Edit {name}",
@@ -46,7 +47,7 @@ export const inventoryText = {
     alreadyOnNamedList: "{name} is already on {list}",
     noListForAdd: "Create a list first, then add items to it.",
     signInTitle: "Your household inventory",
-    signInHint: "Sign in to keep one inventory of everything at home. It stays the same on all your lists.",
+    signInHint: "Sign in to use this feature.",
     signIn: "Sign in",
     alreadyOnList: "{name} is already on the list",
     addToInventoryPrompt: "Add {name} to inventory?",
@@ -125,7 +126,8 @@ export const inventoryText = {
     loading: "Se încarcă inventarul...",
     loadFailed: "Nu s-a putut încărca inventarul.",
     saveFailed: "Nu s-a putut salva modificarea. Verifică conexiunea.",
-    offlineNote: "Ești offline. Modificările se păstrează și se sincronizează când revii online.",
+    offlineNote:
+      "Ești offline. Modificările se păstrează și se sincronizează când revii online.",
     emptyTitle: "Nimic în inventar încă.",
     emptyHint: "Adaugă ce ai acasă sau bifează produse din oricare listă.",
     noMatches: "Nimic nu se potrivește.",
@@ -145,7 +147,7 @@ export const inventoryText = {
     alreadyOnNamedList: "{name} este deja în {list}",
     noListForAdd: "Creează mai întâi o listă, apoi adaugă produse în ea.",
     signInTitle: "Inventarul casei tale",
-    signInHint: "Conectează-te ca să ai un singur inventar cu tot ce ai acasă. Rămâne același pe toate listele tale.",
+    signInHint: "Conectează-te pentru a folosi această funcție.",
     signIn: "Conectare",
     alreadyOnList: "{name} este deja în listă",
     addToInventoryPrompt: "Adaugi {name} în inventar?",
@@ -181,7 +183,8 @@ export const inventoryText = {
     lookup_found: "Găsit pe Open Food Facts. Verifică numele și salvează.",
     lookup_cached: "Găsit în produsele tale salvate.",
     lookup_notFound: "Produsul nu a fost găsit. Scrie numele și salvează.",
-    lookup_offline: "Nu s-a putut căuta. Scrie numele; codul de bare se păstrează.",
+    lookup_offline:
+      "Nu s-a putut căuta. Scrie numele; codul de bare se păstrează.",
     alreadyTracked: "Este deja în inventar. Acum îl editezi.",
 
     scannerTitle: "Scanează codul de bare",
@@ -224,9 +227,11 @@ export const inventoryText = {
     loading: "Cargando el inventario...",
     loadFailed: "No se pudo cargar el inventario.",
     saveFailed: "No se pudo guardar el cambio. Revisa tu conexión.",
-    offlineNote: "Sin conexión. Los cambios se guardan y se sincronizan al volver la conexión.",
+    offlineNote:
+      "Sin conexión. Los cambios se guardan y se sincronizan al volver la conexión.",
     emptyTitle: "Todavía no hay nada.",
-    emptyHint: "Añade lo que tienes en casa o marca productos de cualquiera de tus listas.",
+    emptyHint:
+      "Añade lo que tienes en casa o marca productos de cualquiera de tus listas.",
     noMatches: "No hay coincidencias.",
 
     editItem: "Editar {name}",
@@ -244,7 +249,7 @@ export const inventoryText = {
     alreadyOnNamedList: "{name} ya está en {list}",
     noListForAdd: "Crea una lista primero y luego añade productos.",
     signInTitle: "El inventario de tu casa",
-    signInHint: "Inicia sesión para tener un solo inventario con todo lo que hay en casa. Es el mismo en todas tus listas.",
+    signInHint: "Inicia sesión para usar esta función.",
     signIn: "Iniciar sesión",
     alreadyOnList: "{name} ya está en la lista",
     addToInventoryPrompt: "¿Añadir {name} al inventario?",
@@ -280,7 +285,8 @@ export const inventoryText = {
     lookup_found: "Encontrado en Open Food Facts. Revisa el nombre y guarda.",
     lookup_cached: "Encontrado en tus productos guardados.",
     lookup_notFound: "Producto no encontrado. Escribe el nombre y guarda.",
-    lookup_offline: "No se pudo buscar. Escribe el nombre; el código se conserva.",
+    lookup_offline:
+      "No se pudo buscar. Escribe el nombre; el código se conserva.",
     alreadyTracked: "Ya está en tu inventario. Ahora lo estás editando.",
 
     scannerTitle: "Escanear código de barras",
@@ -291,8 +297,10 @@ export const inventoryText = {
     scan_permission:
       "El acceso a la cámara está bloqueado. Permítelo en los ajustes del navegador o escribe el código abajo.",
     scan_noCamera: "No se encontró ninguna cámara. Escribe el código abajo.",
-    scan_unsupported: "El escaneo no está disponible aquí. Escribe el código abajo.",
-    scan_failed: "La cámara se detuvo. Escribe el código abajo o inténtalo de nuevo.",
+    scan_unsupported:
+      "El escaneo no está disponible aquí. Escribe el código abajo.",
+    scan_failed:
+      "La cámara se detuvo. Escribe el código abajo o inténtalo de nuevo.",
     tryAgain: "Reintentar",
     manualLabel: "O escribe el código de barras",
     useCode: "Usar",
