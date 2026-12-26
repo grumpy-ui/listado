@@ -1,0 +1,189 @@
+/* Inventory tab: actions, filters and the ruled item lines. */
+.inventory {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.inventory__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.inventory__offline {
+  margin: 0 0 var(--space-2);
+}
+
+/* All · Fridge · Freezer · Pantry · Household */
+.zone-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+  margin-bottom: var(--space-1);
+}
+.zone-filter__tab {
+  position: relative;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  color: var(--pencil);
+  font-size: var(--fs-input);
+}
+.zone-filter__tab--on {
+  color: var(--ink);
+}
+/* Hand-drawn underline under the selected place. */
+.zone-filter__tab--on::after {
+  content: "";
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: 8px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px 6px 3px 8px;
+  transform: rotate(-1deg);
+}
+
+.inventory__search {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.inventory__search .ruled-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.chip {
+  flex: none;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  color: var(--pencil);
+  border: var(--border) dashed var(--rule-color);
+  border-radius: var(--radius-sketch);
+  font-size: var(--fs-input);
+}
+.chip--on {
+  color: var(--accent);
+  border: var(--border) solid var(--accent);
+}
+
+.inventory__empty {
+  margin: var(--space-3) 0;
+}
+.inventory__empty p {
+  margin: 0;
+}
+.inventory__empty-title {
+  font-size: var(--fs-item);
+}
+
+/* Item lines sit on the ruled paper, like the shopping list. */
+.inventory__list {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-height: calc(var(--rule) * 6);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(var(--rule) - 1px),
+    var(--rule-color) calc(var(--rule) - 1px) var(--rule)
+  );
+}
+.inv-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.inv-row__main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--rule);
+  padding: 0;
+  color: var(--ink);
+  font-size: var(--fs-item);
+  line-height: var(--rule);
+  text-align: left;
+}
+.inv-row__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.inv-row__qty {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.inv-row__fresh {
+  padding: 0 0.35rem;
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+  border-radius: var(--radius-sketch);
+  white-space: nowrap;
+}
+.inv-row__fresh--soon {
+  color: var(--accent);
+  border: 1px dashed currentColor;
+}
+.inv-row__fresh--expired {
+  color: var(--ink);
+  border: 1px solid currentColor;
+}
+
+/* Status pill: pencil when plenty, blue ink when low, dark ink when empty. */
+.status-pill {
+  flex: none;
+  align-self: flex-start;
+  min-width: 3.5rem;
+  min-height: var(--tap);
+  margin: 0;
+  padding: 0 var(--space-2);
+  font-size: var(--fs-meta);
+  border-radius: var(--radius-sketch);
+  background-clip: padding-box;
+}
+.status-pill--plenty {
+  color: var(--pencil);
+  border: var(--border) dashed var(--rule-color);
+}
+.status-pill--low {
+  color: var(--accent);
+  border: var(--border) solid var(--accent);
+}
+.status-pill--empty {
+  color: var(--ink);
+  border: var(--border) solid var(--ink);
+  background-color: var(--paper-shade);
+}
+
+/* Add-to-list: quiet normally, inked in the accent when the item runs low. */
+.inv-row__to-list {
+  color: var(--pencil);
+}
+.inv-row__to-list--urgent {
+  color: var(--accent);
+}
+.inv-row__delete {
+  color: var(--pencil);
+}
+.inv-row--empty .inv-row__name {
+  color: var(--pencil);
+}
+
+@media (hover: hover) {
+  .zone-filter__tab:hover,
+  .chip:hover {
+    color: var(--ink);
+    background: var(--paper-shade);
+  }
+  .inv-row__to-list:hover,
+  .inv-row__delete:hover {
+    color: var(--ink);
+  }
+}

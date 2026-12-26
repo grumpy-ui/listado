@@ -13,7 +13,9 @@ ReactDOM.createRoot(document.getElementById("root")).render(
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<Navigate to="/list/new" />} />
-          <Route path="/list/:id" element={<App />} />
+          {/* One route so App stays mounted when switching List <-> Inventory
+              (/list/:id and /list/:id/inventory). */}
+          <Route path="/list/:id/*" element={<App />} />
         </Routes>
       </BrowserRouter>
     </ErrorBoundary>

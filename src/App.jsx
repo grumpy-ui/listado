@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
@@ -19,6 +19,13 @@ import { copyText } from "./lib/clipboard";
 import { detectSignOut, buildListUrl } from "./lib/session";
 import InstallPrompt from "./components/InstallPrompt";
 import UpdatePrompt from "./components/UpdatePrompt";
+import NotebookTabs from "./components/NotebookTabs";
+import InventoryView from "./components/InventoryView";
+import Toast from "./components/Toast";
+import { useInventory } from "./lib/useInventory";
+import { restockFromShopping } from "./lib/inventoryStore";
+import { countRestock, findOpenShoppingItem } from "./lib/inventory";
+import { fmt, getInventoryText } from "./i18n/inventory";
 import { onAuthStateChange, initializeAuth, checkAuthSetup } from "./lib/auth";
 import Account from "./components/Account";
 import ListHistory from "./components/ListHistory";
@@ -43,7 +50,10 @@ function App() {
   const [items, setItems] = useState([]);
   const [input, setInput] = useState("");
   const [unit, setUnit] = useState("");
-  const { id } = useParams();
+  const params = useParams();
+  const { id } = params;
+  // /list/:id/inventory shows the Inventory tab; anything else the list.
+  const view = params["*"] === "inventory" ? "inventory" : "list";
   const navigate = useNavigate();
   const [showShareOptions, setShowShareOptions] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -67,6 +77,25 @@ function App() {
   }, [navigate]);
   // null | "notFound" | "createFailed" | "saveFailed" | "loadFailed" | "invalidQuantity"
   const [listError, setListError] = useState(null);
+
+  // House inventory of the list on screen (shared with everyone who has the
+  // link). Not loaded for /list/new or a missing list.
+  const inventoryListId =
+    id && id !== "new" && listError !== "notFound" ? id : null;
+  const inventory = useInventory(inventoryListId);
+  const inventoryItemsRef = useRef(inventory.items);
+  useEffect(() => {
+    inventoryItemsRef.current = inventory.items;
+  }, [inventory.items]);
+
+  // One non-blocking toast at a time; see components/Toast.jsx.
+  const [toast, setToast] = useState(null);
+  const showToast = useCallback((next) => {
+    setToast({ ...next, id: `${Date.now()}-${Math.random()}` });
+  }, []);
+  const dismissToast = useCallback((toastId) => {
+    setToast((current) => (current?.id === toastId ? null : current));
+  }, []);
 
   const translations = {
     en: {
@@ -420,8 +449,56 @@ function App() {
     setUnit("");
   };
 
+  const invText = getInventoryText(language);
+
+  // Checked off -> offer to record it in the inventory (non-blocking).
+  const offerRestock = (shoppingItem) => {
+    if (!inventoryListId) return;
+    const listId = inventoryListId;
+    const name = shoppingItem.text;
+    showToast({
+      message: fmt(invText.addToInventoryPrompt, { name }),
+      actionLabel: invText.yes,
+      duration: 7000,
+      onAction: () => {
+        const { result, write } = restockFromShopping(
+          listId,
+          inventoryItemsRef.current,
+          shoppingItem,
+        );
+        write.catch(() => showToast({ message: invText.saveFailed }));
+        showToast({
+          message: fmt(
+            result === "created" ? invText.restockedNew : invText.restocked,
+            { name },
+          ),
+        });
+      },
+    });
+  };
+
   const toggleItem = (itemId) => {
+    const before = items.find((item) => item.id === itemId);
     runOperation((current) => toggleItemOp(current, itemId));
+    if (before && !before.bought) offerRestock(before);
+  };
+
+  // Inventory "Add to list": skips names that are already unchecked on the
+  // list, both here and against the latest stored items.
+  const addFromInventory = (inventoryItem) => {
+    if (listError === "notFound") return "unavailable";
+    if (findOpenShoppingItem(items, inventoryItem.name)) return "duplicate";
+    const newItem = createItem({
+      text: inventoryItem.name,
+      quantity: 1,
+      unit: "",
+    });
+    runOperation((current) =>
+      findOpenShoppingItem(current, inventoryItem.name)
+        ? current
+        : addItemOp(current, newItem),
+    );
+    return "added";
   };
 
   const handleDeleteItem = (itemId) => {
@@ -562,6 +639,13 @@ function App() {
       )}
 
       <main className="paper">
+        {inventoryListId && (
+          <NotebookTabs
+            listId={inventoryListId}
+            text={invText}
+            restockCount={countRestock(inventory.items)}
+          />
+        )}
         <UpdatePrompt language={language} />
         <InstallPrompt language={language} />
         {listError && (
@@ -599,6 +683,15 @@ function App() {
               {t.createNewList}
             </button>
           </div>
+        ) : view === "inventory" && id !== "new" ? (
+          <InventoryView
+            listId={inventoryListId}
+            language={language}
+            inventory={inventory}
+            onAddToList={addFromInventory}
+            showToast={showToast}
+            disabled={!inventoryListId}
+          />
         ) : (
           // User has a list selected or is not logged in
           <>
@@ -736,6 +829,12 @@ function App() {
           </>
         )}
       </main>
+
+      <Toast
+        toast={toast}
+        onDismiss={dismissToast}
+        dismissLabel={invText.dismiss}
+      />
     </div>
   );
 }

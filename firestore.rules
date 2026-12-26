@@ -1,0 +1,84 @@
+rules_version = '2';
+
+// Listado Firestore rules. NOT deployed automatically.
+// Review, then deploy with: firebase deploy --only firestore:rules
+//
+// Lists are shared by link: anyone who has a list ID can read and edit that
+// list, signed in or not. That is how the app works today, so these rules
+// keep it, and add type checks plus the house inventory and barcode cache
+// under each list. Every collection not listed here is denied.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function listExists(listId) {
+      return exists(/databases/$(database)/documents/shopping-lists/$(listId));
+    }
+
+    function optionalString(data, field, maxSize) {
+      return !(field in data) || data[field] == null
+        || (data[field] is string && data[field].size() <= maxSize);
+    }
+
+    function optionalNumber(data, field) {
+      return !(field in data) || data[field] == null
+        || (data[field] is number && data[field] >= 0 && data[field] <= 1000000);
+    }
+
+    function optionalMatch(data, field, pattern) {
+      return !(field in data) || data[field] == null
+        || (data[field] is string && data[field].matches(pattern));
+    }
+
+    match /shopping-lists/{listId} {
+      allow read: if true;
+      allow create, update: if request.resource.data.items is list
+        && request.resource.data.items.size() <= 500
+        && optionalString(request.resource.data, 'name', 200);
+      // Only the signed-in owner can delete a list (from My Lists).
+      allow delete: if request.auth != null
+        && resource.data.get('userId', null) == request.auth.uid;
+
+      // House inventory: shopping-lists/{listId}/inventory/{itemId}
+      match /inventory/{itemId} {
+        function validItem(d) {
+          return d.keys().hasOnly(['id', 'name', 'normalizedName', 'zone', 'status',
+                                   'quantity', 'unit', 'barcode', 'expiresAt',
+                                   'createdAt', 'updatedAt'])
+            && d.id == itemId
+            && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+            && d.normalizedName is string && d.normalizedName.size() <= 80
+            && d.zone in ['fridge', 'freezer', 'pantry', 'household']
+            && d.status in ['plenty', 'low', 'empty']
+            && optionalNumber(d, 'quantity')
+            && optionalString(d, 'unit', 20)
+            && optionalMatch(d, 'barcode', '^[0-9]{8,14}$')
+            && optionalMatch(d, 'expiresAt', '^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && d.updatedAt is timestamp;
+        }
+
+        allow read, delete: if listExists(listId);
+        allow create, update: if listExists(listId) && validItem(request.resource.data);
+      }
+
+      // Barcode cache, per list: one shared list can't affect other lists.
+      match /barcodeCache/{code} {
+        function validCache(d) {
+          return d.keys().hasOnly(['barcode', 'name', 'suggestedZone', 'suggestedUnit',
+                                   'source', 'updatedAt'])
+            && d.barcode == code
+            && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+            && d.suggestedZone in ['fridge', 'freezer', 'pantry', 'household']
+            && optionalString(d, 'suggestedUnit', 20)
+            && d.source in ['openfoodfacts', 'manual']
+            && d.updatedAt is timestamp;
+        }
+
+        allow read: if listExists(listId);
+        allow create, update: if listExists(listId)
+          && code.matches('^[0-9]{8,14}$')
+          && validCache(request.resource.data);
+        allow delete: if false;
+      }
+    }
+  }
+}

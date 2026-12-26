@@ -1,0 +1,59 @@
+/* "List · Inventory" paper tabs at the top of the page. */
+.notebook-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+}
+.notebook-tabs__dot {
+  color: var(--pencil);
+}
+.notebook-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  color: var(--pencil);
+  font-size: var(--fs-item);
+  text-decoration: none;
+  border-radius: var(--radius-sketch);
+}
+.notebook-tab--active {
+  color: var(--ink);
+}
+.notebook-tab__underline {
+  position: absolute;
+  left: var(--space-2);
+  bottom: 6px;
+  width: calc(100% - 2 * var(--space-2));
+  height: 8px;
+  color: var(--accent);
+  visibility: hidden;
+}
+.notebook-tab--active .notebook-tab__underline {
+  visibility: visible;
+}
+/* Small inked circle with the low/empty count. */
+.notebook-tab__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.3rem;
+  color: var(--accent);
+  border: var(--border) solid currentColor;
+  border-radius: 48% 52% 50% 50% / 55% 45% 55% 45%;
+  font-size: var(--fs-meta);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  .notebook-tab:hover {
+    color: var(--ink);
+    background: var(--paper-shade);
+  }
+}

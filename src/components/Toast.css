@@ -1,0 +1,44 @@
+/* Bottom paper slip for short, non-blocking messages. */
+.toast-region {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 90; /* above the page, below sheets (100) and the menu (200) */
+  display: flex;
+  justify-content: center;
+  padding: 0 calc(var(--space-3) + env(safe-area-inset-right))
+    calc(var(--space-3) + env(safe-area-inset-bottom))
+    calc(var(--space-3) + env(safe-area-inset-left));
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(100%, 460px);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--border) solid var(--ink);
+  border-radius: var(--radius-sketch);
+  box-shadow: var(--shadow-sheet);
+  transform: rotate(-0.4deg);
+  pointer-events: auto;
+  animation: toast-in 160ms ease-out;
+}
+.toast__message {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-meta);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.toast__action {
+  flex: none;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) rotate(-0.4deg);
+  }
+}
