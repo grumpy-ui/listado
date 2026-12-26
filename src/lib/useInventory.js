@@ -1,25 +1,25 @@
 import { useEffect, useState } from "react";
 import { subscribeToInventory } from "./inventoryStore";
 
-const IDLE = { listId: null, items: [], status: "idle", error: null };
+const IDLE = { uid: null, items: [], status: "idle", error: null };
 
-// Live inventory for a list. status: "idle" | "loading" | "ready" | "error".
-// Pass null to stop listening (for example on /list/new or a missing list).
-export function useInventory(listId) {
+// Live household inventory of a signed-in user.
+// status: "idle" | "loading" | "ready" | "error". Pass null when signed out.
+export function useInventory(uid) {
   const [state, setState] = useState(IDLE);
 
   useEffect(() => {
-    if (!listId) return undefined;
+    if (!uid) return undefined;
     return subscribeToInventory(
-      listId,
-      (items) => setState({ listId, items, status: "ready", error: null }),
+      uid,
+      (items) => setState({ uid, items, status: "ready", error: null }),
       (error) =>
-        setState((s) => ({ ...s, listId, status: "error", error: error?.code ?? "unknown" })),
+        setState((s) => ({ ...s, uid, status: "error", error: error?.code ?? "unknown" })),
     );
-  }, [listId]);
+  }, [uid]);
 
-  // Never hand out another list's items while the new list loads.
-  if (!listId) return IDLE;
-  if (state.listId !== listId) return { ...IDLE, listId, status: "loading" };
+  // Never hand out another user's items while the new user's load.
+  if (!uid) return IDLE;
+  if (state.uid !== uid) return { ...IDLE, uid, status: "loading" };
   return state;
 }

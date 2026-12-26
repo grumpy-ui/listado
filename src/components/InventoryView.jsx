@@ -16,12 +16,15 @@ import InventoryRow from "./InventoryRow";
 import InventorySheet from "./InventorySheet";
 import "./Inventory.css";
 
-// The Inventory tab: zone filter, search, low/empty chip, the item lines and
-// the add/edit sheet.
+// The Inventory tab: the signed-in user's household inventory, the same on
+// every list. Zone filter, search, low/empty chip, item lines, add/edit sheet.
+//   uid          - signed-in user, or null (shows a sign-in prompt)
 //   inventory    - { items, status, error } from useInventory
-//   onAddToList  - (item) => "added" | "duplicate" | "unavailable"
+//   onAddToList  - (item) => Promise<{ result, listName? }>, result:
+//                  "added" | "duplicate" | "noList"
+//   onSignIn     - opens the Account sheet
 //   showToast    - (toast) => void
-function InventoryView({ listId, language, inventory, onAddToList, showToast, disabled }) {
+function InventoryView({ uid, language, inventory, onAddToList, onSignIn, showToast }) {
   const text = getInventoryText(language);
   const online = useOnline();
   const [zone, setZone] = useState("all");
@@ -36,8 +39,16 @@ function InventoryView({ listId, language, inventory, onAddToList, showToast, di
     [inventory.items, zone, query, lowOnly],
   );
 
-  if (disabled) {
-    return <p className="pencil inventory__empty">{text.openListFirst}</p>;
+  if (!uid) {
+    return (
+      <div className="inventory__empty">
+        <p className="inventory__empty-title">{text.signInTitle}</p>
+        <p className="pencil">{text.signInHint}</p>
+        <button type="button" className="ink-button ink-button--primary inventory__sign-in" onClick={onSignIn}>
+          {text.signIn}
+        </button>
+      </div>
+    );
   }
 
   // Writes are not awaited: Firestore updates the screen at once and queues
@@ -45,32 +56,38 @@ function InventoryView({ listId, language, inventory, onAddToList, showToast, di
   const reportFailure = () => showToast({ message: text.saveFailed });
 
   const handleSetStatus = (item, status) => {
-    setInventoryStatus(listId, item.id, status).catch(reportFailure);
+    setInventoryStatus(uid, item.id, status).catch(reportFailure);
   };
 
   const handleDelete = (item) => {
-    deleteInventoryItem(listId, item.id).catch(reportFailure);
+    deleteInventoryItem(uid, item.id).catch(reportFailure);
     showToast({
       message: fmt(text.deleted, { name: item.name }),
       actionLabel: text.undo,
-      onAction: () => restoreInventoryItem(listId, item).catch(reportFailure),
+      onAction: () => restoreInventoryItem(uid, item).catch(reportFailure),
       duration: 8000,
     });
   };
 
-  const handleAddToList = (item) => {
-    const result = onAddToList(item);
-    if (result === "added") showToast({ message: fmt(text.addedToList, { name: item.name }) });
-    if (result === "duplicate") showToast({ message: fmt(text.alreadyOnList, { name: item.name }) });
+  const handleAddToList = async (item) => {
+    const { result, listName } = await onAddToList(item);
+    const vars = { name: item.name, list: listName };
+    const message = {
+      added: listName ? text.addedToNamedList : text.addedToList,
+      duplicate: listName ? text.alreadyOnNamedList : text.alreadyOnList,
+      noList: text.noListForAdd,
+      failed: text.saveFailed,
+    }[result];
+    if (message) showToast({ message: fmt(message, vars) });
   };
 
   const handleSave = (fields, { id, cache }) => {
     const write = id
-      ? updateInventoryItem(listId, id, fields)
-      : createInventoryItem(listId, newInventoryItemId(listId), fields);
+      ? updateInventoryItem(uid, id, fields)
+      : createInventoryItem(uid, newInventoryItemId(uid), fields);
     write.catch(reportFailure);
     if (fields.barcode && cache) {
-      cacheProduct(listId, {
+      cacheProduct(uid, {
         barcode: fields.barcode,
         name: fields.name,
         suggestedZone: fields.zone,
@@ -181,7 +198,7 @@ function InventoryView({ listId, language, inventory, onAddToList, showToast, di
 
       {sheet && (
         <InventorySheet
-          listId={listId}
+          uid={uid}
           language={language}
           text={text}
           item={sheet.item}

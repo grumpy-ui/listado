@@ -79,6 +79,9 @@
 .inventory__empty-title {
   font-size: var(--fs-item);
 }
+.inventory__sign-in {
+  margin-top: var(--space-3);
+}
 
 /* Item lines sit on the ruled paper, like the shopping list. */
 .inventory__list {
@@ -120,20 +123,28 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.inv-row__fresh {
+/* Expiry date tag: green after 7 days, orange 3-7, red under 3 or expired. */
+.inv-row__expiry {
   padding: 0 0.35rem;
   font-size: var(--fs-meta);
   line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  border: 1px dashed currentColor;
   border-radius: var(--radius-sketch);
   white-space: nowrap;
 }
-.inv-row__fresh--soon {
-  color: var(--accent);
-  border: 1px dashed currentColor;
+.inv-row__expiry--ok {
+  color: var(--expiry-ok);
 }
-.inv-row__fresh--expired {
-  color: var(--ink);
-  border: 1px solid currentColor;
+.inv-row__expiry--warn {
+  color: var(--expiry-warn);
+}
+.inv-row__expiry--urgent,
+.inv-row__expiry--expired {
+  color: var(--expiry-urgent);
+}
+.inv-row__expiry--expired {
+  border-style: solid;
 }
 
 /* Status pill: pencil when plenty, blue ink when low, dark ink when empty. */

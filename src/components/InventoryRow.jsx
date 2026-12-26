@@ -1,17 +1,29 @@
 import { fmt } from "../i18n/inventory";
 import {
+  expiryLevel,
+  formatDisplayDate,
   formatInventoryQuantity,
-  freshness,
   needsRestock,
   nextStatus,
 } from "../lib/inventory";
 import { IconDelete, IconToList } from "./SketchIcons";
 
-// One inventory item on a ruled line: name (opens edit), quantity, freshness,
-// a status pill that cycles Plenty -> Low -> Empty, add-to-list, and delete.
-function InventoryRow({ item, text, now, onEdit, onSetStatus, onAddToList, onDelete }) {
+// One inventory item on a ruled line: name (opens edit), quantity, expiry
+// date, a status pill that cycles Plenty -> Low -> Empty, add-to-list, delete.
+// The expiry date is green after 7 days, orange from 3 to 7, red under 3,
+// and "Expired" in red once it has passed.
+function InventoryRow({
+  item,
+  text,
+  now,
+  onEdit,
+  onSetStatus,
+  onAddToList,
+  onDelete,
+}) {
   const qty = formatInventoryQuantity(item);
-  const fresh = freshness(item.expiresAt, now);
+  const expiry = expiryLevel(item.expiresAt, now);
+  const expiryDate = formatDisplayDate(item.expiresAt);
   const restock = needsRestock(item);
   const statusLabel = text[`status_${item.status}`];
 
@@ -25,12 +37,21 @@ function InventoryRow({ item, text, now, onEdit, onSetStatus, onAddToList, onDel
       >
         <span className="inv-row__name">{item.name}</span>
         {qty && <span className="inv-row__qty pencil">{qty}</span>}
-        {fresh && (
+        {expiry === "expired" && (
           <span
-            className={`inv-row__fresh inv-row__fresh--${fresh}`}
-            title={fmt(text.expiresOn, { date: item.expiresAt })}
+            className="inv-row__expiry inv-row__expiry--expired"
+            title={fmt(text.expiredOn, { date: expiryDate })}
           >
-            {text[`fresh_${fresh}`]}
+            {text.expired}
+          </span>
+        )}
+        {expiry && expiry !== "expired" && (
+          <span
+            className={`inv-row__expiry inv-row__expiry--${expiry}`}
+            title={fmt(text.expiresOn, { date: expiryDate })}
+          >
+            <span className="visually-hidden">{text.expires} </span>
+            {expiryDate}
           </span>
         )}
       </button>
@@ -39,7 +60,10 @@ function InventoryRow({ item, text, now, onEdit, onSetStatus, onAddToList, onDel
         type="button"
         className={`status-pill status-pill--${item.status}`}
         onClick={() => onSetStatus(item, nextStatus(item.status))}
-        aria-label={fmt(text.changeStatus, { name: item.name, status: statusLabel })}
+        aria-label={fmt(text.changeStatus, {
+          name: item.name,
+          status: statusLabel,
+        })}
       >
         {statusLabel}
       </button>

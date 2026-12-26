@@ -8,6 +8,10 @@
   --ink: #232323;
   --pencil: #6b6b65;
   --accent: #34568b;
+  /* Expiry dates: muted, ink-like green / orange / red (AA on paper) */
+  --expiry-ok: #2f6b3a;
+  --expiry-warn: #a3520c;
+  --expiry-urgent: #a82a21;
   --overlay: rgb(35 35 35 / 0.35);
   --shadow-sheet: 0 2px 10px rgb(0 0 0 / 0.12);
   --shadow-slip: 0 1px 2px rgb(0 0 0 / 0.12);
@@ -48,6 +52,9 @@ body.theme-dark {
   --ink: #ece6d6;
   --pencil: #a8a296;
   --accent: #8fb0e0;
+  --expiry-ok: #8cc79a;
+  --expiry-warn: #e8a25e;
+  --expiry-urgent: #f08b80;
   --overlay: rgb(0 0 0 / 0.55);
   --shadow-sheet: 0 2px 10px rgb(0 0 0 / 0.45);
   --shadow-slip: 0 1px 2px rgb(0 0 0 / 0.4);

@@ -75,6 +75,45 @@
   display: flex;
   align-items: stretch;
 }
+
+/* Expiry date: dd/mm/yyyy text plus a calendar button. The native date
+   input sits invisibly on top of the icon so a tap opens the date picker. */
+.date-field {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+.date-field__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.date-field__picker {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap);
+  min-height: var(--tap);
+  color: var(--ink);
+}
+.date-field__native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px; /* no iOS zoom on focus */
+  cursor: pointer;
+}
+.date-field__picker:focus-within {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
 .stepper__input {
   flex: 1 1 auto;
   min-width: 0;

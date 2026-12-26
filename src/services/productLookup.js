@@ -1,5 +1,5 @@
 // Barcode -> product name, cache first:
-//   1. shopping-lists/{listId}/barcodeCache/{code}
+//   1. users/{uid}/barcodeCache/{code}
 //   2. Open Food Facts (https://world.openfoodfacts.org)
 // The service worker has no route for these requests, so they always go to
 // the network and are never served stale.
@@ -63,10 +63,10 @@ function productName(p, language) {
 // Resolves to { status, product }:
 //   status "cached" | "found"  -> product { name, suggestedZone, suggestedUnit, source }
 //   status "notFound" | "offline" | "invalid" -> product null
-export async function lookupBarcode(listId, code, language = "en") {
+export async function lookupBarcode(uid, code, language = "en") {
   if (!isValidBarcode(code)) return { status: "invalid", product: null };
 
-  const cached = await getCachedProduct(listId, code);
+  const cached = await getCachedProduct(uid, code);
   if (cached) {
     return {
       status: "cached",

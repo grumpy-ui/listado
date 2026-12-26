@@ -3,16 +3,15 @@ rules_version = '2';
 // Listado Firestore rules. NOT deployed automatically.
 // Review, then deploy with: firebase deploy --only firestore:rules
 //
-// Lists are shared by link: anyone who has a list ID can read and edit that
-// list, signed in or not. That is how the app works today, so these rules
-// keep it, and add type checks plus the house inventory and barcode cache
-// under each list. Every collection not listed here is denied.
+// - Lists are shared by link: anyone who has a list ID can read and edit that
+//   list, signed in or not. That is how the app works today, so these rules
+//   keep it and add type checks.
+// - The household inventory and barcode cache belong to one user:
+//   users/{uid}/inventory and users/{uid}/barcodeCache. Only that user,
+//   signed in with a verified email, can read or write them.
+// - Every path not listed here is denied.
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    function listExists(listId) {
-      return exists(/databases/$(database)/documents/shopping-lists/$(listId));
-    }
 
     function optionalString(data, field, maxSize) {
       return !(field in data) || data[field] == null
@@ -29,6 +28,14 @@ service cloud.firestore {
         || (data[field] is string && data[field].matches(pattern));
     }
 
+    // The app treats unverified email accounts as signed out; so do the rules.
+    // Google sign-in always reports a verified email.
+    function isOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true;
+    }
+
     match /shopping-lists/{listId} {
       allow read: if true;
       allow create, update: if request.resource.data.items is list
@@ -37,8 +44,10 @@ service cloud.firestore {
       // Only the signed-in owner can delete a list (from My Lists).
       allow delete: if request.auth != null
         && resource.data.get('userId', null) == request.auth.uid;
+    }
 
-      // House inventory: shopping-lists/{listId}/inventory/{itemId}
+    match /users/{uid} {
+      // Household inventory: users/{uid}/inventory/{itemId}
       match /inventory/{itemId} {
         function validItem(d) {
           return d.keys().hasOnly(['id', 'name', 'normalizedName', 'zone', 'status',
@@ -56,11 +65,11 @@ service cloud.firestore {
             && d.updatedAt is timestamp;
         }
 
-        allow read, delete: if listExists(listId);
-        allow create, update: if listExists(listId) && validItem(request.resource.data);
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validItem(request.resource.data);
       }
 
-      // Barcode cache, per list: one shared list can't affect other lists.
+      // Barcode cache: users/{uid}/barcodeCache/{barcode}
       match /barcodeCache/{code} {
         function validCache(d) {
           return d.keys().hasOnly(['barcode', 'name', 'suggestedZone', 'suggestedUnit',
@@ -73,8 +82,8 @@ service cloud.firestore {
             && d.updatedAt is timestamp;
         }
 
-        allow read: if listExists(listId);
-        allow create, update: if listExists(listId)
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
           && code.matches('^[0-9]{8,14}$')
           && validCache(request.resource.data);
         allow delete: if false;

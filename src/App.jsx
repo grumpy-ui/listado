@@ -23,6 +23,7 @@ import NotebookTabs from "./components/NotebookTabs";
 import InventoryView from "./components/InventoryView";
 import Toast from "./components/Toast";
 import { useInventory } from "./lib/useInventory";
+import { useLatestUserList } from "./lib/useLatestUserList";
 import { restockFromShopping } from "./lib/inventoryStore";
 import { countRestock, findOpenShoppingItem } from "./lib/inventory";
 import { fmt, getInventoryText } from "./i18n/inventory";
@@ -64,7 +65,6 @@ function App() {
   const [showAbout, setShowAbout] = useState(false);
   const [user, setUser] = useState(null);
   const [currentList, setCurrentList] = useState(null);
-  const [listBelongsToUser, setListBelongsToUser] = useState(false);
   const [justCreatedList, setJustCreatedList] = useState(false);
   const shareRef = useRef();
   const creatingRef = useRef(false);
@@ -78,11 +78,16 @@ function App() {
   // null | "notFound" | "createFailed" | "saveFailed" | "loadFailed" | "invalidQuantity"
   const [listError, setListError] = useState(null);
 
-  // House inventory of the list on screen (shared with everyone who has the
-  // link). Not loaded for /list/new or a missing list.
-  const inventoryListId =
-    id && id !== "new" && listError !== "notFound" ? id : null;
-  const inventory = useInventory(inventoryListId);
+  // Household inventory: one per signed-in user, the same on every list.
+  // Signed-out visitors see a sign-in prompt on the Inventory tab.
+  const uid = user?.uid ?? null;
+  const inventory = useInventory(uid);
+  // The list on screen, if it exists ("Add to list" target, restock source).
+  const openListId = id && id !== "new" && listError !== "notFound" ? id : null;
+  // Signed in on the welcome screen (/list/new): "Add to list" goes to the
+  // user's most recently edited list.
+  const onWelcome = Boolean(user) && id === "new";
+  const latestList = useLatestUserList(uid, onWelcome);
   const inventoryItemsRef = useRef(inventory.items);
   useEffect(() => {
     inventoryItemsRef.current = inventory.items;
@@ -247,7 +252,6 @@ function App() {
       // Only a real sign-out starts a new anonymous list. The first "no user"
       // event on page load must leave the current (possibly shared) list alone.
       if (signedOut) {
-        setListBelongsToUser(false);
         setCurrentList(null);
         setItems([]);
         // The /list/new route creates the list and navigates to it.
@@ -283,19 +287,23 @@ function App() {
   // Redirect logged-in users to "new" route if they don't have access to the current list
   useEffect(() => {
     // Only redirect logged-in users who don't have access to the current list
+    // Ownership is read from the list data itself, not from a flag set by the
+    // subscription: when the list loads before sign-in is restored, that flag
+    // is stale for a moment and wrongly sent owners to the welcome screen.
     if (
       user &&
       id &&
       id !== "new" &&
-      !listBelongsToUser &&
       currentList &&
+      currentList.id === id &&
+      currentList.userId !== user.uid &&
       !justCreatedList
     ) {
       // Logged-in user doesn't have access to this list
       // Redirect to "new" route
       navigate("/list/new");
     }
-  }, [user, id, listBelongsToUser, navigate, currentList, justCreatedList]);
+  }, [user, id, navigate, currentList, justCreatedList]);
 
   // Reset justCreatedList flag when user changes or when on "new" route
   useEffect(() => {
@@ -329,7 +337,6 @@ function App() {
         setQuantity("");
         setUnit("");
         setCurrentList(null);
-        setListBelongsToUser(false);
         return;
       }
       // For non-logged-in users, create anonymous list (guarded against
@@ -353,18 +360,10 @@ function App() {
             e === "notFound" || e === "loadFailed" ? null : e,
           );
 
-          // Check if the list belongs to the current user
-          if (user && data.userId) {
-            const belongsToUser = data.userId === user.uid;
-            setListBelongsToUser(belongsToUser);
-          } else {
-            setListBelongsToUser(false);
-          }
         },
         () => {
           setItems([]);
           setCurrentList(null);
-          setListBelongsToUser(false);
           setListError("notFound");
         },
         () => {
@@ -375,7 +374,6 @@ function App() {
       console.error("Error setting up list subscription:", error);
       setItems([]);
       setCurrentList(null);
-      setListBelongsToUser(false);
     }
 
     return () => {
@@ -453,8 +451,8 @@ function App() {
 
   // Checked off -> offer to record it in the inventory (non-blocking).
   const offerRestock = (shoppingItem) => {
-    if (!inventoryListId) return;
-    const listId = inventoryListId;
+    if (!uid) return; // the inventory needs a signed-in user
+    const ownerId = uid;
     const name = shoppingItem.text;
     showToast({
       message: fmt(invText.addToInventoryPrompt, { name }),
@@ -462,7 +460,7 @@ function App() {
       duration: 7000,
       onAction: () => {
         const { result, write } = restockFromShopping(
-          listId,
+          ownerId,
           inventoryItemsRef.current,
           shoppingItem,
         );
@@ -483,22 +481,39 @@ function App() {
     if (before && !before.bought) offerRestock(before);
   };
 
-  // Inventory "Add to list": skips names that are already unchecked on the
-  // list, both here and against the latest stored items.
-  const addFromInventory = (inventoryItem) => {
-    if (listError === "notFound") return "unavailable";
-    if (findOpenShoppingItem(items, inventoryItem.name)) return "duplicate";
-    const newItem = createItem({
-      text: inventoryItem.name,
-      quantity: 1,
-      unit: "",
-    });
-    runOperation((current) =>
-      findOpenShoppingItem(current, inventoryItem.name)
-        ? current
-        : addItemOp(current, newItem),
-    );
-    return "added";
+  // Inventory "Add to list": adds to the list on screen, or on the welcome
+  // screen to the user's most recently edited list. Skips names that are
+  // already unchecked on that list, checked against the latest stored items.
+  // Resolves to { result: "added" | "duplicate" | "noList" | "failed", listName? }.
+  const addFromInventory = async (inventoryItem) => {
+    const name = inventoryItem.name;
+    const newItem = createItem({ text: name, quantity: 1, unit: "" });
+
+    if (openListId) {
+      if (findOpenShoppingItem(items, name)) return { result: "duplicate" };
+      runOperation((current) =>
+        findOpenShoppingItem(current, name)
+          ? current
+          : addItemOp(current, newItem),
+      );
+      return { result: "added" };
+    }
+
+    const targetId = onWelcome ? latestList.listId : null;
+    if (!targetId) return { result: "noList" };
+    let duplicate = false;
+    try {
+      await applyItemsOperation(targetId, (current) => {
+        duplicate = Boolean(findOpenShoppingItem(current, name));
+        return duplicate ? current : addItemOp(current, newItem);
+      });
+    } catch {
+      return { result: "failed" };
+    }
+    return {
+      result: duplicate ? "duplicate" : "added",
+      listName: latestList.listName || undefined,
+    };
   };
 
   const handleDeleteItem = (itemId) => {
@@ -639,9 +654,10 @@ function App() {
       )}
 
       <main className="paper">
-        {inventoryListId && (
+        {((id && id !== "new") || onWelcome) && (
           <NotebookTabs
-            listId={inventoryListId}
+            listHref={`/list/${encodeURIComponent(id)}`}
+            inventoryHref={`/list/${encodeURIComponent(id)}/inventory`}
             text={invText}
             restockCount={countRestock(inventory.items)}
           />
@@ -671,7 +687,16 @@ function App() {
         )}
 
         {/* Show different content based on user state and list selection */}
-        {user && id === "new" ? (
+        {view === "inventory" ? (
+          <InventoryView
+            uid={uid}
+            language={language}
+            inventory={inventory}
+            onAddToList={addFromInventory}
+            onSignIn={() => setShowAccount(true)}
+            showToast={showToast}
+          />
+        ) : user && id === "new" ? (
           // Logged in user on the "new" route - show welcome state
           <div className="welcome-state">
             <p className="welcome-message pencil">{t.welcomeMessage}</p>
@@ -683,15 +708,6 @@ function App() {
               {t.createNewList}
             </button>
           </div>
-        ) : view === "inventory" && id !== "new" ? (
-          <InventoryView
-            listId={inventoryListId}
-            language={language}
-            inventory={inventory}
-            onAddToList={addFromInventory}
-            showToast={showToast}
-            disabled={!inventoryListId}
-          />
         ) : (
           // User has a list selected or is not logged in
           <>

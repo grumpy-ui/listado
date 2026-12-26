@@ -9,10 +9,19 @@ import {
   UNIT_MAX,
   parseOptionalQuantity,
   validateInventoryForm,
+  formatDisplayDate,
+  maskDisplayDate,
+  parseDisplayDate,
 } from "../lib/inventory";
 import { lookupBarcode } from "../services/productLookup";
 import { useEscapeKey } from "../lib/useEscapeKey";
-import { IconBarcode, IconClose, IconMinus, IconPlus } from "./SketchIcons";
+import {
+  IconBarcode,
+  IconCalendar,
+  IconClose,
+  IconMinus,
+  IconPlus,
+} from "./SketchIcons";
 import ScannerOverlay from "./ScannerOverlay";
 import "./InventorySheet.css";
 
@@ -22,7 +31,8 @@ const toForm = (item) => ({
   status: item?.status ?? DEFAULT_STATUS,
   quantity: Number.isFinite(item?.quantity) ? String(item.quantity) : "",
   unit: item?.unit ?? "",
-  expiresAt: item?.expiresAt ?? "",
+  // Stored as yyyy-mm-dd, edited as dd/mm/yyyy.
+  expiresAt: formatDisplayDate(item?.expiresAt),
   barcode: item?.barcode ?? "",
 });
 
@@ -56,7 +66,7 @@ function ChoiceGroup({ legend, options, value, onChange, labelFor }) {
 //   autoScan    - open the scanner straight away
 //   onSave(fields, { id, cache })  - cache: { source } when a barcode is set
 function InventorySheet({
-  listId,
+  uid,
   language,
   text,
   item,
@@ -118,7 +128,7 @@ function InventorySheet({
 
     lookupCode.current = code;
     setLookup({ status: "loading", product: null });
-    lookupBarcode(listId, code, language).then((res) => {
+    lookupBarcode(uid, code, language).then((res) => {
       if (lookupCode.current !== code) return; // a newer scan won
       setLookup(res);
       const p = res.product;
@@ -335,17 +345,47 @@ function InventorySheet({
                   <label htmlFor="inv-expires" className="pencil">
                     {text.expires}
                   </label>
-                  <input
-                    id="inv-expires"
-                    className="ruled-input"
-                    type="date"
-                    value={form.expiresAt}
-                    onChange={(e) => set("expiresAt", e.target.value)}
-                    aria-invalid={Boolean(errors.expiresAt)}
-                    aria-describedby={
-                      errors.expiresAt ? "inv-expires-error" : undefined
-                    }
-                  />
+                  {/* Typed as dd/mm/yyyy (slashes added automatically). The
+                      calendar icon is covered by a transparent native date
+                      input, so tapping it opens the phone's date picker. */}
+                  <div className="date-field">
+                    <input
+                      id="inv-expires"
+                      className="ruled-input date-field__text"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
+                      maxLength={10}
+                      placeholder={text.datePlaceholder}
+                      value={form.expiresAt}
+                      onChange={(e) =>
+                        set("expiresAt", maskDisplayDate(e.target.value))
+                      }
+                      aria-invalid={Boolean(errors.expiresAt)}
+                      aria-describedby={
+                        errors.expiresAt ? "inv-expires-error" : undefined
+                      }
+                    />
+                    <span className="date-field__picker">
+                      <IconCalendar size={22} />
+                      <input
+                        type="date"
+                        className="date-field__native"
+                        value={parseDisplayDate(form.expiresAt) ?? ""}
+                        onChange={(e) =>
+                          set("expiresAt", formatDisplayDate(e.target.value))
+                        }
+                        onClick={(e) => {
+                          try {
+                            e.currentTarget.showPicker?.();
+                          } catch {
+                            // Not supported: the browser opens its own picker.
+                          }
+                        }}
+                        aria-label={text.pickDate}
+                      />
+                    </span>
+                  </div>
                 </div>
                 {errors.quantity && (
                   <p

@@ -13,7 +13,9 @@ export const UNIT_SUGGESTIONS = ["pcs", "g", "kg", "ml", "L", "pack"];
 export const NAME_MAX = 80;
 export const UNIT_MAX = 20;
 const QUANTITY_MAX = 1_000_000;
-const SOON_DAYS = 3;
+// Expiry colours: green after 7 days, orange from 3 to 7, red from 0 to 2.
+const WARN_DAYS = 7;
+const URGENT_DAYS = 3;
 
 const BARCODE = /^\d{8,14}$/;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -97,15 +99,54 @@ function parseISODate(value) {
   return date;
 }
 
-// "expired" when the date has passed, "soon" within 3 days, otherwise null.
-export function freshness(expiresAt, now = new Date()) {
+// Days from today until the expiry date (0 = today, negative = past), or
+// null when there is no valid date.
+export function daysUntil(expiresAt, now = new Date()) {
   const date = parseISODate(expiresAt);
   if (!date) return null;
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const days = Math.round((date - today) / 86_400_000);
+  return Math.round((date - today) / 86_400_000);
+}
+
+// Colour level of an expiry date:
+//   "ok"      more than 7 days left (green)
+//   "warn"    3 to 7 days left      (orange)
+//   "urgent"  0 to 2 days left      (red)
+//   "expired" the date has passed   (red, shown as "Expired")
+//   null      no expiry date
+export function expiryLevel(expiresAt, now = new Date()) {
+  const days = daysUntil(expiresAt, now);
+  if (days === null) return null;
   if (days < 0) return "expired";
-  if (days <= SOON_DAYS) return "soon";
-  return null;
+  if (days < URGENT_DAYS) return "urgent";
+  if (days <= WARN_DAYS) return "warn";
+  return "ok";
+}
+
+// Dates are stored as ISO "yyyy-mm-dd" and shown as "dd/mm/yyyy".
+export function formatDisplayDate(iso) {
+  const m = ISO_DATE.exec(String(iso ?? ""));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : "";
+}
+
+// "25/12/2026" (also "25.12.2026", "25-12-2026", "5/3/2026") -> "2026-12-25",
+// or null when it isn't a real date. ISO input is accepted as well.
+export function parseDisplayDate(text) {
+  const s = String(text ?? "").trim();
+  if (ISO_DATE.test(s)) return parseISODate(s) ? s : null;
+  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);
+  if (!m) return null;
+  const iso = `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  return parseISODate(iso) ? iso : null;
+}
+
+// Typing helper for the dd/mm/yyyy field: keeps digits and adds the slashes.
+// "2512" -> "25/12", "25122026" -> "25/12/2026".
+export function maskDisplayDate(text) {
+  const digits = String(text ?? "").replace(/\D/g, "").slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
 }
 
 // Zone, text search and "low / empty only", sorted by name.
@@ -144,8 +185,10 @@ export function validateInventoryForm(form) {
   if (!quantity.ok) errors.quantity = "invalidQuantity";
 
   const unit = String(form.unit ?? "").trim().slice(0, UNIT_MAX);
-  const expiresAt = String(form.expiresAt ?? "").trim();
-  if (expiresAt !== "" && !parseISODate(expiresAt)) errors.expiresAt = "invalidDate";
+  // The form holds dd/mm/yyyy; storage is ISO yyyy-mm-dd.
+  const expiresText = String(form.expiresAt ?? "").trim();
+  const expiresAt = expiresText === "" ? "" : parseDisplayDate(expiresText);
+  if (expiresAt === null) errors.expiresAt = "invalidDate";
 
   const barcode = String(form.barcode ?? "").trim();
   if (barcode !== "" && !isValidBarcode(barcode)) errors.barcode = "invalidCode";
